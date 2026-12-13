@@ -1,0 +1,146 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String?   // null si compte Google uniquement
+  googleId     String?   @unique
+  role         Role      @default(USER)
+  createdAt    DateTime  @default(now())
+  orders       Order[]
+  proxies      Proxy[]
+  replacements ReplacementRequest[]
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model Order {
+  id                String            @id @default(cuid())
+  userId            String
+  user              User              @relation(fields: [userId], references: [id])
+  type              OrderType
+  countryCode       String
+  quantity          Int
+  durationMonths    Int
+  amountFcfa        Int
+  currency          String            @default("XOF") // XOF ou XAF (parité 1:1)
+  paymentProvider   String            // MONEROO | CINETPAY | MOCK
+  providerTxId      String?           @unique
+  status            PaymentStatus     @default(PENDING)
+  // Le paiement et la livraison sont deux étapes distinctes : un client peut
+  // avoir payé alors que ProxyWing a échoué. On ne doit jamais perdre cette info.
+  fulfillment       FulfillmentStatus @default(NOT_STARTED)
+  fulfillmentError  String?
+  fulfillmentTries  Int               @default(0)
+  costUsd           Decimal?          @db.Decimal(10, 2) // coût réel facturé par le fournisseur
+  targetProxyId     String?
+  targetProxy       Proxy?            @relation("RenewTarget", fields: [targetProxyId], references: [id])
+  proxies           Proxy[]           @relation("OrderProxies")
+  createdAt         DateTime          @default(now())
+  paidAt            DateTime?
+
+  @@index([status, fulfillment])
+}
+
+enum OrderType {
+  NEW
+  RENEW
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+enum FulfillmentStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  DONE
+  FAILED
+}
+
+model Proxy {
+  id               String        @id @default(cuid())
+  userId           String
+  user             User          @relation(fields: [userId], references: [id])
+  orderId          String?
+  order            Order?        @relation("OrderProxies", fields: [orderId], references: [id])
+  source           ProxySource   @default(PROXYWING)
+  isVip            Boolean       @default(false)
+  providerOrderId  String        // ID chez le fournisseur (renouveler / remplacer)
+  countryCode      String
+  ipAddress        String
+  httpPort         Int
+  socksPort        Int
+  username         String
+  password         String
+  status           ProxyStatus   @default(ACTIVE)
+  replacedCount    Int           @default(0)
+  purchasedAt      DateTime      @default(now())
+  expiresAt        DateTime
+  reminderSentAt   DateTime?     // évite d'envoyer le rappel J-3 plusieurs fois
+  renewOrders      Order[]       @relation("RenewTarget")
+  replacements     ReplacementRequest[]
+
+  @@index([userId, status])
+  @@index([status, expiresAt])
+}
+
+enum ProxySource {
+  PROXYWING
+  MANUAL // VIP / fournisseur secondaire
+}
+
+enum ProxyStatus {
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+}
+
+model ReplacementRequest {
+  id        String            @id @default(cuid())
+  proxyId   String
+  proxy     Proxy             @relation(fields: [proxyId], references: [id])
+  userId    String
+  user      User              @relation(fields: [userId], references: [id])
+  oldIp     String
+  newIp     String?
+  reason    String?
+  status    ReplacementStatus @default(PENDING)
+  error     String?
+  createdAt DateTime          @default(now())
+}
+
+enum ReplacementStatus {
+  PENDING
+  DONE
+  FAILED
+}
+
+// Journal brut des webhooks reçus : audit + débogage des litiges paiement.
+model WebhookEvent {
+  id         String   @id @default(cuid())
+  provider   String
+  eventType  String?
+  providerTx String?
+  payload    Json
+  valid      Boolean
+  createdAt  DateTime @default(now())
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

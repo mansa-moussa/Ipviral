@@ -1,0 +1,136 @@
+"use server";
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { endSession, hashPassword, requireAdmin, requireUser, startSession, verifyPassword } from "@/lib/auth";
+import { isCountry } from "@/lib/catalog";
+import { db } from "@/lib/db";
+import { fulfillOrder, replaceProxy, startCheckout } from "@/lib/orders";
+import { rateLimit } from "@/lib/ratelimit";
+
+export type FormState = { error?: string; ok?: string } | undefined;
+
+async function clientIp() {
+  const h = await headers();
+  return h.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
+}
+const safeNext = (n: unknown) => (typeof n === "string" && n.startsWith("/") && !n.startsWith("//") ? n : "/dashboard");
+
+const credentials = z.object({
+  email: z.string().trim().toLowerCase().email("Email invalide"),
+  password: z.string().min(8, "8 caractères minimum").max(200),
+});
+
+export async function registerAction(_: FormState, fd: FormData): Promise<FormState> {
+  if (!rateLimit(`register:${await clientIp()}`, 5, 15 * 60_000)) return { error: "Trop de tentatives, réessayez dans 15 minutes." };
+  const parsed = credentials.safeParse({ email: fd.get("email"), password: fd.get("password") });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (fd.get("cgu") !== "on") return { error: "Vous devez accepter les CGU." };
+  const exists = await db.user.findUnique({ where: { email: parsed.data.email } });
+  if (exists) return { error: "Un compte existe déjà avec cet email." };
+  const user = await db.user.create({ data: { email: parsed.data.email, passwordHash: await hashPassword(parsed.data.password) } });
+  await startSession(user.id);
+  redirect(safeNext(fd.get("next")));
+}
+
+export async function loginAction(_: FormState, fd: FormData): Promise<FormState> {
+  const parsed = credentials.safeParse({ email: fd.get("email"), password: fd.get("password") });
+  if (!parsed.success) return { error: "Email ou mot de passe incorrect." };
+  const ip = await clientIp();
+  if (!rateLimit(`login:${ip}`, 10, 15 * 60_000) || !rateLimit(`login:${parsed.data.email}`, 5, 15 * 60_000))
+    return { error: "Trop de tentatives, réessayez dans 15 minutes." };
+  const user = await db.user.findUnique({ where: { email: parsed.data.email } });
+  if (!user?.passwordHash || !(await verifyPassword(parsed.data.password, user.passwordHash))) return { error: "Email ou mot de passe incorrect." };
+  await startSession(user.id);
+  redirect(safeNext(fd.get("next")));
+}
+
+export async function logoutAction() {
+  await endSession();
+  redirect("/");
+}
+
+export async function checkoutAction(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser("/checkout");
+  if (!rateLimit(`checkout:${user.id}`, 10, 10 * 60_000)) return { error: "Trop de commandes en peu de temps, patientez quelques minutes." };
+  const countryCode = String(fd.get("country"));
+  if (!isCountry(countryCode)) return { error: "Pays invalide" };
+  let url: string;
+  try {
+    url = await startCheckout({ user, type: "NEW", countryCode, quantity: Number(fd.get("quantity")), durationMonths: Number(fd.get("months")) });
+  } catch (e) {
+    console.error(e);
+    return { error: e instanceof Error ? e.message : "Erreur lors de l'initialisation du paiement" };
+  }
+  redirect(url);
+}
+
+export async function renewAction(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!rateLimit(`checkout:${user.id}`, 10, 10 * 60_000)) return { error: "Trop de demandes, patientez quelques minutes." };
+  let url: string;
+  try {
+    url = await startCheckout({ user, type: "RENEW", countryCode: "", quantity: 1, durationMonths: Number(fd.get("months")), targetProxyId: String(fd.get("proxyId")) });
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Erreur" };
+  }
+  redirect(url);
+}
+
+export async function replaceAction(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!rateLimit(`replace:${user.id}`, 3, 60 * 60_000)) return { error: "Trop de demandes de remplacement." };
+  try {
+    await replaceProxy(user.id, String(fd.get("proxyId")), String(fd.get("reason") ?? ""));
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Erreur" };
+  }
+  revalidatePath("/dashboard");
+  return { ok: "IP remplacée. Vos nouveaux identifiants sont affichés." };
+}
+
+// ---------- Admin ----------
+
+export async function adminRetryAction(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("orderId"));
+  // Relance manuelle : on remet le compteur pour ne pas être bloqué par la limite d'essais auto.
+  await db.order.updateMany({ where: { id, status: "PAID", fulfillment: "FAILED" }, data: { fulfillmentTries: 0 } });
+  await fulfillOrder(id);
+  revalidatePath("/admin");
+}
+
+export async function adminSetProxyStatusAction(fd: FormData) {
+  await requireAdmin();
+  const status = String(fd.get("status"));
+  if (status !== "ACTIVE" && status !== "SUSPENDED") return;
+  await db.proxy.update({ where: { id: String(fd.get("proxyId")) }, data: { status } });
+  revalidatePath("/admin");
+}
+
+const vipSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  countryCode: z.string().refine(isCountry, "Pays invalide"),
+  ipAddress: z.string().trim().regex(/^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+$/, "IP invalide"),
+  httpPort: z.coerce.number().int().min(1).max(65535),
+  socksPort: z.coerce.number().int().min(1).max(65535),
+  username: z.string().trim().min(1),
+  password: z.string().min(1),
+  expiresAt: z.coerce.date(),
+  providerRef: z.string().trim().default(""),
+});
+
+export async function adminAssignVipAction(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const parsed = vipSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(" · ") };
+  const { email, providerRef, ...p } = parsed.data;
+  const user = await db.user.findUnique({ where: { email } });
+  if (!user) return { error: "Aucun client avec cet email." };
+  await db.proxy.create({ data: { ...p, userId: user.id, source: "MANUAL", isVip: true, providerOrderId: providerRef || "manual" } });
+  revalidatePath("/admin");
+  return { ok: `IP VIP ${p.ipAddress} attribuée à ${email}.` };
+}
+
