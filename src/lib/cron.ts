@@ -3,7 +3,7 @@ import { country } from "./catalog";
 import { db } from "./db";
 import { alertAdmin, sendEmail } from "./email";
 import { retryFailedFulfillments } from "./orders";
-import { proxyProvider } from "./providers";
+import { syncBalances } from "./providers";
 
 const DAY = 24 * 3600 * 1000;
 
@@ -29,14 +29,7 @@ export async function runDailyJobs(now = new Date()) {
   // 3. Relance des livraisons payées mais échouées
   const retried = await retryFailedFulfillments();
 
-  // 4. Solde revendeur
-  let balance: number | null = null;
-  try {
-    balance = await proxyProvider().balanceUsd();
-    const threshold = Number(process.env.PROXYWING_LOW_BALANCE_USD ?? 20);
-    if (balance < threshold) await alertAdmin("Solde ProxyWing bas", `Solde : ${balance} $ (seuil ${threshold} $). Les nouvelles commandes vont échouer si le solde est épuisé.`);
-  } catch (e) {
-    await alertAdmin("Lecture solde ProxyWing impossible", String(e));
-  }
-  return { reminders: soon.length, expired: expired.count, retried, balance };
+  // 4. Soldes de tous les comptes du pool (+ désactivation / réactivation automatique)
+  const accounts = await syncBalances();
+  return { reminders: soon.length, expired: expired.count, retried, accounts };
 }

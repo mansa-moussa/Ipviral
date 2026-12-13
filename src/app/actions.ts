@@ -8,6 +8,8 @@ import { endSession, hashPassword, requireAdmin, requireUser, startSession, veri
 import { isCountry } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { fulfillOrder, replaceProxy, startCheckout } from "@/lib/orders";
+import { encrypt } from "@/lib/crypto";
+import { syncBalances } from "@/lib/providers";
 import { rateLimit } from "@/lib/ratelimit";
 
 export type FormState = { error?: string; ok?: string } | undefined;
@@ -129,8 +131,56 @@ export async function adminAssignVipAction(_: FormState, fd: FormData): Promise<
   const { email, providerRef, ...p } = parsed.data;
   const user = await db.user.findUnique({ where: { email } });
   if (!user) return { error: "Aucun client avec cet email." };
-  await db.proxy.create({ data: { ...p, userId: user.id, source: "MANUAL", isVip: true, providerOrderId: providerRef || "manual" } });
+  await db.proxy.create({ data: { ...p, userId: user.id, source: "MANUAL", isVip: true, externalOrderId: providerRef || "manual" } });
   revalidatePath("/admin");
   return { ok: `IP VIP ${p.ipAddress} attribuée à ${email}.` };
 }
 
+
+// ---------- Pool de comptes fournisseurs ----------
+
+const accountSchema = z.object({
+  label: z.string().trim().min(2).max(50),
+  provider: z.enum(["IPROYAL", "PROXYWING"]),
+  apiKey: z.string().trim().min(4),
+  costPerIpMonthUsd: z.coerce.number().positive(),
+  balanceUsd: z.coerce.number().min(0),
+  lowBalanceUsd: z.coerce.number().min(0),
+  priority: z.coerce.number().int().min(0).max(1000),
+});
+
+export async function adminAddAccountAction(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const parsed = accountSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(" · ") };
+  const { apiKey, ...a } = parsed.data;
+  if (await db.providerAccount.findUnique({ where: { label: a.label } })) return { error: "Ce libellé existe déjà." };
+  await db.providerAccount.create({ data: { ...a, apiKeyEnc: encrypt(apiKey) } });
+  // On récupère tout de suite le vrai solde (valide aussi la clé API).
+  const res = (await syncBalances()).find((r) => r.label === a.label);
+  revalidatePath("/admin");
+  return res?.error ? { error: `Compte ajouté mais la lecture du solde a échoué : ${res.error}` } : { ok: `Compte ${a.label} ajouté (solde ${res?.balance} $).` };
+}
+
+export async function adminUpdateAccountAction(fd: FormData) {
+  await requireAdmin();
+  const id = String(fd.get("id"));
+  const op = String(fd.get("op"));
+  if (op === "toggle") {
+    const acc = await db.providerAccount.findUniqueOrThrow({ where: { id } });
+    await db.providerAccount.update({
+      where: { id },
+      data: acc.isActive ? { isActive: false, autoDisabled: false, disabledReason: "Désactivé manuellement" } : { isActive: true, autoDisabled: false, disabledReason: null },
+    });
+  } else if (op === "priority") {
+    const priority = Number(fd.get("priority"));
+    if (Number.isInteger(priority) && priority >= 0) await db.providerAccount.update({ where: { id }, data: { priority } });
+  }
+  revalidatePath("/admin");
+}
+
+export async function adminSyncBalancesAction() {
+  await requireAdmin();
+  await syncBalances();
+  revalidatePath("/admin");
+}

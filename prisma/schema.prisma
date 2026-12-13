@@ -76,9 +76,12 @@ model Proxy {
   user             User          @relation(fields: [userId], references: [id])
   orderId          String?
   order            Order?        @relation("OrderProxies", fields: [orderId], references: [id])
-  source           ProxySource   @default(PROXYWING)
+  source           ProxySource   @default(PROVIDER)
   isVip            Boolean       @default(false)
-  providerOrderId  String        // ID chez le fournisseur (renouveler / remplacer)
+  // Compte fournisseur qui a généré l'IP : prolongation et remplacement DOIVENT passer par lui.
+  providerAccountId String?      // null pour les IP manuelles / VIP
+  providerAccount  ProviderAccount? @relation(fields: [providerAccountId], references: [id], onDelete: Restrict)
+  externalOrderId  String        // ID de commande chez le fournisseur
   countryCode      String
   ipAddress        String
   httpPort         Int
@@ -94,11 +97,12 @@ model Proxy {
   replacements     ReplacementRequest[]
 
   @@index([userId, status])
+  @@index([providerAccountId])
   @@index([status, expiresAt])
 }
 
 enum ProxySource {
-  PROXYWING
+  PROVIDER // acheté automatiquement via un compte du pool (IPRoyal / ProxyWing)
   MANUAL // VIP / fournisseur secondaire
 }
 
@@ -137,6 +141,30 @@ model WebhookEvent {
   payload    Json
   valid      Boolean
   createdAt  DateTime @default(now())
+}
+
+model ProviderAccount {
+  id                 String       @id @default(cuid())
+  label              String       @unique // ex: "IPRoyal-01", "ProxyWing-Main"
+  provider           ProviderKind
+  apiKeyEnc          String       // clé API chiffrée (AES-256-GCM)
+  balanceUsd         Decimal      @db.Decimal(10, 2) // solde estimé, resynchronisé par le CRON
+  costPerIpMonthUsd  Decimal      @db.Decimal(10, 2) // coût estimé d'1 IP / 1 mois, sert à réserver le solde
+  lowBalanceUsd      Decimal      @default(5) @db.Decimal(10, 2) // seuil d'alerte
+  priority           Int          @default(10) // plus petit = utilisé en premier
+  isActive           Boolean      @default(true) // utilisable pour les NOUVELLES commandes
+  autoDisabled       Boolean      @default(false) // désactivé par le système (solde épuisé) => réactivé auto après recharge
+  disabledReason     String?
+  lastSyncedAt       DateTime?
+  createdAt          DateTime     @default(now())
+  proxies            Proxy[]
+
+  @@index([isActive, priority])
+}
+
+enum ProviderKind {
+  IPROYAL
+  PROXYWING
 }
 
 model Setting {

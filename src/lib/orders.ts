@@ -5,7 +5,7 @@ import { db } from "./db";
 import { alertAdmin, escapeHtml, sendEmail } from "./email";
 import { gateway } from "./payments";
 import { quote } from "./pricing";
-import { proxyProvider } from "./providers";
+import { buyWithFailover, extendOnAccount, replaceOnAccount } from "./providers";
 
 const MAX_FULFILL_TRIES = 3;
 export const REPLACE_WINDOW_MS = 24 * 3600 * 1000;
@@ -22,7 +22,7 @@ export async function startCheckout(p: {
   if (p.type === "RENEW") {
     const proxy = await db.proxy.findFirst({ where: { id: p.targetProxyId, userId: p.user.id } });
     if (!proxy) throw new Error("Proxy introuvable");
-    if (proxy.source !== "PROXYWING") throw new Error("Contactez le support pour prolonger cette IP");
+    if (proxy.source !== "PROVIDER") throw new Error("Contactez le support pour prolonger cette IP");
     if (proxy.status === "SUSPENDED") throw new Error("Cette IP est suspendue");
     p.quantity = 1;
     p.countryCode = proxy.countryCode;
@@ -89,23 +89,23 @@ export async function fulfillOrder(orderId: string) {
   });
   if (claimed.count === 0) return;
   const order = await db.order.findUniqueOrThrow({ where: { id: orderId }, include: { user: true, proxies: true } });
-  const provider = proxyProvider();
   let cost = Number(order.costUsd ?? 0);
 
   try {
     if (order.type === "NEW") {
       // Reprise partielle : on n'achète que les IP manquantes.
       for (let i = order.proxies.length; i < order.quantity; i++) {
-        const { proxy, costUsd } = await provider.buyOne({ countryCode: order.countryCode, months: order.durationMonths, idempotencyKey: `${order.id}-${i}` });
+        const { proxy, costUsd, accountId } = await buyWithFailover({ countryCode: order.countryCode, months: order.durationMonths, idempotencyKey: `${order.id}-${i}` });
         cost += costUsd;
         await db.$transaction([
-          db.proxy.create({ data: { ...proxy, userId: order.userId, orderId: order.id, countryCode: order.countryCode } }),
+          db.proxy.create({ data: { ...proxy, providerAccountId: accountId, userId: order.userId, orderId: order.id, countryCode: order.countryCode } }),
           db.order.update({ where: { id: order.id }, data: { costUsd: new Prisma.Decimal(cost.toFixed(2)) } }),
         ]);
       }
     } else {
       const target = await db.proxy.findUniqueOrThrow({ where: { id: order.targetProxyId! } });
-      const { expiresAt, costUsd } = await provider.extend({ providerOrderId: target.providerOrderId, months: order.durationMonths });
+      if (!target.providerAccountId) throw new Error("IP sans compte fournisseur (manuelle) : prolongation à faire à la main");
+      const { expiresAt, costUsd } = await extendOnAccount(target.providerAccountId, target.externalOrderId, order.durationMonths);
       cost += costUsd;
       await db.$transaction([
         db.proxy.update({ where: { id: target.id }, data: { expiresAt, status: "ACTIVE", reminderSentAt: null } }),
@@ -143,22 +143,23 @@ async function sendDeliveryEmail(orderId: string) {
 }
 
 export function canReplace(p: { purchasedAt: Date; replacedCount: number; status: string; source: string }, now = new Date()) {
-  return p.source === "PROXYWING" && p.status === "ACTIVE" && p.replacedCount < 1 && now.getTime() - p.purchasedAt.getTime() < REPLACE_WINDOW_MS;
+  return p.source === "PROVIDER" && p.status === "ACTIVE" && p.replacedCount < 1 && now.getTime() - p.purchasedAt.getTime() < REPLACE_WINDOW_MS;
 }
 
 export async function replaceProxy(userId: string, proxyId: string, reason?: string) {
   // Réclamation atomique : incrémente replacedCount uniquement s'il vaut 0 et dans la fenêtre de 24h.
   const claimed = await db.proxy.updateMany({
-    where: { id: proxyId, userId, replacedCount: 0, status: "ACTIVE", source: "PROXYWING", purchasedAt: { gt: new Date(Date.now() - REPLACE_WINDOW_MS) } },
+    where: { id: proxyId, userId, replacedCount: 0, status: "ACTIVE", source: "PROVIDER", purchasedAt: { gt: new Date(Date.now() - REPLACE_WINDOW_MS) } },
     data: { replacedCount: { increment: 1 } },
   });
   if (claimed.count === 0) throw new Error("Remplacement non disponible pour cette IP");
   const proxy = await db.proxy.findUniqueOrThrow({ where: { id: proxyId } });
   const req = await db.replacementRequest.create({ data: { proxyId, userId, oldIp: proxy.ipAddress, reason: reason?.slice(0, 500) } });
   try {
-    const { proxy: n } = await proxyProvider().replace({ providerOrderId: proxy.providerOrderId });
+    if (!proxy.providerAccountId) throw new Error("IP manuelle : remplacement via le support");
+    const n = await replaceOnAccount(proxy.providerAccountId, proxy.externalOrderId);
     await db.$transaction([
-      db.proxy.update({ where: { id: proxyId }, data: { ipAddress: n.ipAddress, httpPort: n.httpPort, socksPort: n.socksPort, username: n.username, password: n.password, providerOrderId: n.providerOrderId } }),
+      db.proxy.update({ where: { id: proxyId }, data: { ipAddress: n.ipAddress, httpPort: n.httpPort, socksPort: n.socksPort, username: n.username, password: n.password, externalOrderId: n.externalOrderId } }),
       db.replacementRequest.update({ where: { id: req.id }, data: { status: "DONE", newIp: n.ipAddress } }),
     ]);
   } catch (e) {

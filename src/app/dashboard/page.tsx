@@ -23,7 +23,7 @@ export default async function Dashboard() {
       daysLeft: Math.ceil((p.expiresAt.getTime() - now.getTime()) / 86400000),
       replaceable: canReplace(p, now),
       replaceUntil: canReplace(p, now) ? new Date(p.purchasedAt.getTime() + REPLACE_WINDOW_MS).toISOString() : null,
-      renewable: p.source === "PROXYWING" && p.status !== "SUSPENDED",
+      renewable: p.source === "PROVIDER" && p.status !== "SUSPENDED",
     };
   });
 
