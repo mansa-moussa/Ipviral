@@ -11,12 +11,33 @@ export type ProxyRow = {
   city: string | null; manual: boolean; renewPrices: Record<1 | 3 | 6, string>;
 };
 
+const FORMATS = {
+  colon: { label: "ip:port:user:pass", fmt: (ip: string, port: number, u: string, pw: string) => `${ip}:${port}:${u}:${pw}` },
+  at: { label: "user:pass@ip:port", fmt: (ip: string, port: number, u: string, pw: string) => `${u}:${pw}@${ip}:${port}` },
+  url: { label: "protocole://user:pass@ip:port", fmt: null },
+  ipport: { label: "ip:port (sans identifiants)", fmt: (ip: string, port: number) => `${ip}:${port}` },
+} as const;
+type Format = keyof typeof FORMATS;
+
 export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
   const [proto, setProto] = useState<"http" | "socks5">("http");
+  const [format, setFormat] = useState<Format>("colon");
   const [copied, setCopied] = useState<string | null>(null);
   const [open, setOpen] = useState<{ id: string; kind: "renew" | "replace" } | null>(null);
 
-  const line = (p: ProxyRow) => `${p.ip}:${proto === "http" ? p.httpPort : p.socksPort}:${p.username}:${p.password}`;
+  const line = (p: ProxyRow) => {
+    const port = proto === "http" ? p.httpPort : p.socksPort;
+    if (format === "url") return `${proto}://${p.username}:${p.password}@${p.ip}:${port}`;
+    return FORMATS[format].fmt!(p.ip, port, p.username, p.password);
+  };
+  const download = () => {
+    const blob = new Blob([active.map(line).join("\n") + "\n"], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `proxies-${proto}.txt`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
   const copy = async (key: string, text: string) => {
     await navigator.clipboard.writeText(text);
     setCopied(key);
@@ -34,8 +55,14 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
             </button>
           ))}
         </div>
-        {active.length > 1 && (
-          <button className="btn-ghost" onClick={() => copy("all", active.map(line).join("\n"))}>{copied === "all" ? "✓ Copié" : `Copier les ${active.length} IP`}</button>
+        <select value={format} onChange={(e) => setFormat(e.target.value as Format)} aria-label="Format" className="input w-auto py-2">
+          {Object.entries(FORMATS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}
+        </select>
+        {active.length > 0 && (
+          <div className="flex gap-2">
+            <button className="btn-ghost" onClick={() => copy("all", active.map(line).join("\n"))}>{copied === "all" ? "✓ Copié" : `Copier tout (${active.length})`}</button>
+            <button className="btn-ghost" onClick={download}>⬇ .txt</button>
+          </div>
         )}
       </div>
 

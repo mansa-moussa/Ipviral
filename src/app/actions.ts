@@ -60,7 +60,7 @@ export async function logoutAction() {
 }
 
 export async function checkoutAction(_: FormState, fd: FormData): Promise<FormState> {
-  const user = await requireUser("/checkout");
+  const user = await requireUser("/dashboard/buy");
   if (!rateLimit(`checkout:${user.id}`, 10, 10 * 60_000)) return { error: "Trop de commandes en peu de temps, patientez quelques minutes." };
   const countryCode = String(fd.get("country"));
   if (!isCountry(countryCode)) return { error: "Pays invalide" };
@@ -97,7 +97,7 @@ export async function replaceAction(_: FormState, fd: FormData): Promise<FormSta
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Erreur" };
   }
-  revalidatePath("/dashboard");
+  revalidatePath("/dashboard", "layout");
   return { ok: "IP remplacée. Vos nouveaux identifiants sont affichés." };
 }
 

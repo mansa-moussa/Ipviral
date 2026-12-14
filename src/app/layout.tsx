@@ -34,7 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {user ? (
                 <>
                   {user.role === "ADMIN" && <Link href="/admin" className="btn-ghost">Admin</Link>}
-                  <Link href="/dashboard" className="btn-ghost">Mes proxies</Link>
+                  <Link href="/dashboard" className="btn-ghost">Mon espace</Link>
                   <form action={logoutAction}><button className="btn px-2 text-slate-400 hover:text-white" aria-label="Déconnexion">Sortir</button></form>
                 </>
               ) : (

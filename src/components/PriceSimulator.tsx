@@ -13,7 +13,7 @@ export function PriceSimulator({ surcharges }: { surcharges: Surcharges }) {
   const [months, setMonths] = useState<Duration>(3);
   const q = quote(qty, months, { city: !!city, clean }, surcharges);
   const c = COUNTRIES.find((x) => x.code === countryCode)!;
-  const href = `/checkout?${new URLSearchParams({ country: countryCode, quantity: String(qty), months: String(months), ...(city ? { city } : {}), ...(clean ? { clean: "1" } : {}) })}`;
+  const href = `/dashboard/buy?${new URLSearchParams({ country: countryCode, quantity: String(qty), months: String(months), ...(city ? { city } : {}), ...(clean ? { clean: "1" } : {}) })}`;
 
   return (
     <div className="card space-y-5">
