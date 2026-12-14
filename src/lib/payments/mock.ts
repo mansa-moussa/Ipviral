@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/env";
 import { hmacSha256Hex, safeEqualHex } from "./hmac";
 import type { PaymentGateway, VerifiedPayment } from "./types";
 
@@ -11,7 +12,7 @@ export const mockGateway: PaymentGateway = {
   async initialize(i) {
     const id = `mock_${i.orderId}`;
     store.set(id, { providerTxId: id, status: "pending", amount: i.amount, currency: i.currency, orderId: i.orderId });
-    return { providerTxId: id, checkoutUrl: `${process.env.APP_URL}/mock-pay/${id}` };
+    return { providerTxId: id, checkoutUrl: `${appUrl()}/mock-pay/${id}` };
   },
   verifyWebhookSignature(raw, headers) {
     const sig = headers.get("x-mock-signature");

@@ -1,1 +1,1 @@
-export const BRAND = process.env.NEXT_PUBLIC_BRAND ?? "ProxyNova";
+export const BRAND = process.env.NEXT_PUBLIC_BRAND ?? "IPviral";

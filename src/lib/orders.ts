@@ -1,3 +1,4 @@
+import { appUrl } from "@/lib/env";
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { country, isCountry } from "./catalog";
@@ -50,7 +51,7 @@ export async function startCheckout(p: {
     currency: order.currency,
     description: p.type === "NEW" ? `${q.quantity} proxy ISP ${c.name} - ${q.durationMonths} mois` : `Prolongation IP ${c.name} - ${q.durationMonths} mois`,
     customerEmail: p.user.email,
-    returnUrl: `${process.env.APP_URL}/checkout/return?order=${order.id}`,
+    returnUrl: `${appUrl()}/checkout/return?order=${order.id}`,
     metadata: { userId: p.user.id, country: p.countryCode, quantity: String(q.quantity), durationMonths: String(q.durationMonths), type: p.type },
   });
   await db.order.update({ where: { id: order.id }, data: { providerTxId } });
@@ -133,7 +134,7 @@ export async function retryFailedFulfillments() {
 async function sendDeliveryEmail(orderId: string) {
   const o = await db.order.findUniqueOrThrow({ where: { id: orderId }, include: { user: true, proxies: true, targetProxy: true } });
   const c = country(o.countryCode)!;
-  const url = `${process.env.APP_URL}/dashboard`;
+  const url = `${appUrl()}/dashboard`;
   if (o.type === "NEW") {
     const rows = o.proxies.map((p) => `<li><code>${p.ipAddress}:${p.httpPort}:${escapeHtml(p.username)}:${escapeHtml(p.password)}</code> (HTTP) — SOCKS5 port ${p.socksPort}</li>`).join("");
     await sendEmail({ to: o.user.email, subject: `Vos ${o.quantity} proxy(s) ${c.name} sont prêts`, html: `<p>Merci pour votre achat !</p><ul>${rows}</ul><p>Remplacement gratuit sous 24h si une IP est bloquée : <a href="${url}">votre espace</a>.</p>` });

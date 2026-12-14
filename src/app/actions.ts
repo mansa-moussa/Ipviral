@@ -9,6 +9,7 @@ import { isCountry } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { fulfillOrder, replaceProxy, startCheckout } from "@/lib/orders";
 import { encrypt } from "@/lib/crypto";
+import { isBootstrapAdmin } from "@/lib/env";
 import { syncBalances } from "@/lib/providers";
 import { rateLimit } from "@/lib/ratelimit";
 
@@ -32,7 +33,9 @@ export async function registerAction(_: FormState, fd: FormData): Promise<FormSt
   if (fd.get("cgu") !== "on") return { error: "Vous devez accepter les CGU." };
   const exists = await db.user.findUnique({ where: { email: parsed.data.email } });
   if (exists) return { error: "Un compte existe déjà avec cet email." };
-  const user = await db.user.create({ data: { email: parsed.data.email, passwordHash: await hashPassword(parsed.data.password) } });
+  const user = await db.user.create({
+    data: { email: parsed.data.email, passwordHash: await hashPassword(parsed.data.password), role: isBootstrapAdmin(parsed.data.email) ? "ADMIN" : "USER" },
+  });
   await startSession(user.id);
   redirect(safeNext(fd.get("next")));
 }
@@ -45,6 +48,7 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
     return { error: "Trop de tentatives, réessayez dans 15 minutes." };
   const user = await db.user.findUnique({ where: { email: parsed.data.email } });
   if (!user?.passwordHash || !(await verifyPassword(parsed.data.password, user.passwordHash))) return { error: "Email ou mot de passe incorrect." };
+  if (user.role !== "ADMIN" && isBootstrapAdmin(user.email)) await db.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
   await startSession(user.id);
   redirect(safeNext(fd.get("next")));
 }

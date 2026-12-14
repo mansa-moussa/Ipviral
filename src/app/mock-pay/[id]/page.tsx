@@ -1,3 +1,4 @@
+import { appUrl, mocksAllowed } from "@/lib/env";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { mockSettle } from "@/lib/payments/mock";
@@ -5,7 +6,7 @@ import { formatFcfa } from "@/lib/pricing";
 
 // Simule le guichet Mobile Money. N'existe qu'avec PAYMENT_PROVIDER=mock hors production.
 export default async function MockPay({ params }: { params: Promise<{ id: string }> }) {
-  if (process.env.PAYMENT_PROVIDER !== "mock" || process.env.NODE_ENV === "production") notFound();
+  if (process.env.PAYMENT_PROVIDER !== "mock" || !mocksAllowed()) notFound();
   const { id } = await params;
   const order = await db.order.findUnique({ where: { providerTxId: id } });
   if (!order) notFound();
@@ -14,7 +15,7 @@ export default async function MockPay({ params }: { params: Promise<{ id: string
     "use server";
     const { body, signature } = mockSettle(id, fd.get("ok") === "1");
     // On passe par le vrai webhook pour tester la chaîne complète (signature, idempotence…)
-    await fetch(`${process.env.APP_URL}/api/webhooks/payment`, { method: "POST", headers: { "content-type": "application/json", "x-mock-signature": signature }, body });
+    await fetch(`${appUrl()}/api/webhooks/payment`, { method: "POST", headers: { "content-type": "application/json", "x-mock-signature": signature }, body });
     redirect(`/checkout/return?order=${order!.id}`);
   }
 

@@ -1,13 +1,14 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 
 // Chiffrement des clés API fournisseurs au repos (AES-256-GCM).
 // ENCRYPTION_KEY = 32 octets en base64 : `openssl rand -base64 32`
-function key() {
-  const k = Buffer.from(process.env.ENCRYPTION_KEY ?? "", "base64");
-  if (k.length !== 32) throw new Error("ENCRYPTION_KEY doit faire 32 octets (base64)");
-  return k;
+// Toute valeur de 32+ caractères est acceptée : elle est dérivée en clé 256 bits par SHA-256.
+export function encryptionKey(raw = process.env.ENCRYPTION_KEY ?? "") {
+  if (raw.length < 32) throw new Error("ENCRYPTION_KEY manquant ou trop court (32+ caractères)");
+  return createHash("sha256").update(raw, "utf8").digest();
 }
+const key = () => encryptionKey();
 
 export function encrypt(plain: string) {
   const iv = randomBytes(12);

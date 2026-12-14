@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { startSession } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { isBootstrapAdmin } from "@/lib/env";
 import { googleEnabled, googleRedirectUri } from "@/lib/google";
 
 const fail = (req: Request, msg: string) => NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(msg)}`, req.url));
@@ -37,8 +38,9 @@ export async function GET(req: Request) {
     // Email vérifié par Google => on peut rattacher le compte existant.
     user = byEmail
       ? await db.user.update({ where: { id: byEmail.id }, data: { googleId: info.sub } })
-      : await db.user.create({ data: { email, googleId: info.sub } });
+      : await db.user.create({ data: { email, googleId: info.sub, role: isBootstrapAdmin(email) ? "ADMIN" : "USER" } });
   }
+  if (user.role !== "ADMIN" && isBootstrapAdmin(user.email)) await db.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
   await startSession(user.id);
   return NextResponse.redirect(new URL(safeNext(saved.next), req.url));
 }

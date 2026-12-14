@@ -17,7 +17,7 @@ export async function sendEmail({ to, subject, html }: Mail) {
 }
 
 export async function alertAdmin(subject: string, body: string) {
-  const to = process.env.ADMIN_EMAIL;
+  const to = process.env.ADMIN_EMAIL || (process.env.ADMIN_EMAILS ?? "").split(",")[0]?.trim();
   if (to) await sendEmail({ to, subject: `[ADMIN] ${subject}`, html: `<pre>${escapeHtml(body)}</pre>` });
 }
 

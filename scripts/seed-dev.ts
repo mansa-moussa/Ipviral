@@ -1,10 +1,10 @@
 // Comptes fournisseurs simulés pour le dev : npm run seed:dev
 // IPRoyal-01 n'a que 3 $ (≈ 2 IP-mois) pour tester la bascule vers ProxyWing.
-import { createCipheriv, randomBytes } from "crypto";
+import { createCipheriv, createHash, randomBytes } from "crypto";
 import { PrismaClient } from "@prisma/client";
 
 const db = new PrismaClient();
-const key = Buffer.from(process.env.ENCRYPTION_KEY ?? "", "base64");
+const key = createHash("sha256").update(process.env.ENCRYPTION_KEY ?? "", "utf8").digest();
 function encrypt(s: string) {
   const iv = randomBytes(12);
   const c = createCipheriv("aes-256-gcm", key, iv);

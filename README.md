@@ -1,6 +1,26 @@
-# ProxyNova — MVP vente de proxies ISP statiques (FCFA / Mobile Money)
+# IPviral — MVP vente de proxies ISP statiques (FCFA / Mobile Money)
 
 Next.js 15 (App Router) · Tailwind 4 · Prisma 6 / PostgreSQL · Moneroo · IPRoyal + ProxyWing (pool multi-comptes) · Resend.
+
+## Mise en ligne (Render, en un clic)
+
+1. Ouvrir **https://render.com/deploy?repo=https://github.com/mansa-moussa/ipviral** (connecté à Render avec GitHub).
+2. Renseigner `ADMIN_EMAILS` avec votre email, puis **Apply**. Render crée le site + la base PostgreSQL (≈ 5 min).
+3. Liens : site client `https://<service>.onrender.com`, espace client `/dashboard`, back-office `/admin`.
+4. S'inscrire sur le site avec l'email mis dans `ADMIN_EMAILS` : ce compte devient administrateur.
+
+Le site démarre en **mode démo** (bandeau jaune, paiements et proxies simulés). Les tâches quotidiennes
+(rappels J-3, expirations, soldes) se déclenchent automatiquement avec le trafic, au plus une fois par 20 h ;
+pour un horaire fixe, ajouter un Cron Job Render appelant `GET /api/cron/daily` avec `Authorization: Bearer $CRON_SECRET`.
+
+### Passer en production réelle
+Dans Render → service `ipviral` → Environment :
+- `DEMO_MODE` = `false`, `PAYMENT_PROVIDER` = `moneroo`, `MONEROO_SECRET_KEY`, `MONEROO_WEBHOOK_SECRET`
+  (URL du webhook à déclarer chez Moneroo : `https://<site>/api/webhooks/payment`) ;
+- `RESEND_API_KEY`, `EMAIL_FROM` ; `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (optionnel) ;
+- variables IPRoyal / ProxyWing (voir `.env.example`), puis dans `/admin` : désactiver les comptes `*-Demo`
+  et ajouter les vrais comptes avec leurs clés API.
+- Plan payant recommandé : l'offre gratuite met le site en veille (≈ 50 s au réveil) et la base gratuite expire après 30 jours.
 
 ## Démarrage local (tout est simulé, aucune clé requise)
 

@@ -3,6 +3,9 @@ import Link from "next/link";
 import { logoutAction } from "./actions";
 import { currentUser } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
+import { maybeRunDailyJobs } from "@/lib/cron";
+import { isDemo } from "@/lib/env";
+import { after } from "next/server";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,9 +16,15 @@ export const viewport: Viewport = { themeColor: "#020617", width: "device-width"
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
+  after(() => maybeRunDailyJobs().catch((e) => console.error(e)));
   return (
     <html lang="fr">
       <body className="min-h-dvh flex flex-col">
+        {isDemo() && (
+          <div className="bg-amber-400 px-4 py-1.5 text-center text-xs font-semibold text-slate-950">
+            Mode démo : paiements et proxies simulés, aucun débit réel.
+          </div>
+        )}
         <header className="sticky top-0 z-10 border-b border-slate-800 bg-slate-950/80 backdrop-blur">
           <nav className="mx-auto flex max-w-6xl items-center justify-between gap-2 whitespace-nowrap px-4 py-3">
             <Link href="/" className="shrink-0 text-lg font-bold">

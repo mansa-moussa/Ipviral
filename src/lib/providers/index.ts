@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma, type ProviderAccount } from "@prisma/client";
 import { decrypt } from "../crypto";
+import { mocksAllowed } from "../env";
 import { db } from "../db";
 import { alertAdmin } from "../email";
 import { iproyalClient } from "./iproyal";
@@ -13,7 +14,7 @@ const D = (n: number) => new Prisma.Decimal(n.toFixed(2));
 export function clientFor(acc: ProviderAccount): ProviderClient {
   const key = decrypt(acc.apiKeyEnc);
   if (key.startsWith("mock:")) {
-    if (process.env.NODE_ENV === "production") throw new Error(`Compte ${acc.label} : clé mock interdite en production`);
+    if (!mocksAllowed()) throw new Error(`Compte ${acc.label} : clé mock interdite en production`);
     return mockClient(key, acc.label);
   }
   return acc.provider === "IPROYAL" ? iproyalClient(key, acc.label) : proxywingClient(key, acc.label);
