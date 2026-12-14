@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const PAINS = [
   ["Alertes « connexion inhabituelle »", "Votre IP change à chaque connexion (4G, Wi-Fi, VPN) : la plateforme vous voit sauter d'un pays à l'autre."],
   ["VPN et IP partagées repérés", "Les IP de VPN et de datacenter sont connues et partagées par des milliers d'utilisateurs : elles attirent les vérifications."],
-  ["Mauvaise localisation", "Vous visez un public aux USA ou en France, mais votre connexion indique un autre pays."],
+  ["Mauvaise localisation", "Vous visez un public en Allemagne, aux USA ou en France, mais votre connexion indique l'Afrique : votre contenu est montré au mauvais public."],
 ];
 
 const SOLUTIONS = [
@@ -23,7 +23,7 @@ const SOLUTIONS = [
 ];
 
 const USES = [
-  ["🎵", "Créateurs TikTok", "Gardez une connexion stable et cohérente avec le pays de votre compte, et voyez le fil « Pour toi » tel que le voit votre public cible."],
+  ["🎵", "Créateurs TikTok", "Connectez votre compte depuis le pays de votre public cible, toujours avec la même IP, et voyez le fil « Pour toi » tel que le voit ce public."],
   ["▶️", "YouTubeurs", "Gérez votre chaîne depuis une IP fixe, vérifiez l'affichage de vos vidéos et de vos miniatures dans vos pays cibles."],
   ["👥", "Agences et community managers", "Une IP dédiée par compte client : chaque compte garde sa propre empreinte, sans croisement entre clients."],
 ];
@@ -34,8 +34,8 @@ const FAQ = [
   ["Pourquoi un proxy ISP plutôt qu'un VPN ?", "Un VPN vous donne une IP de datacenter partagée par des milliers de personnes, souvent repérée. Un proxy ISP est une IP résidentielle, attribuée par un fournisseur d'accès, et dédiée à vous seul."],
   ["Comment l'utiliser sur mon téléphone ?", "Sur iPhone avec Shadowrocket, sur Android dans les réglages Wi-Fi (proxy manuel) ou avec une application proxy. Sur ordinateur, collez-la dans AdsPower, GoLogin, Dolphin ou Multilogin. Le format ip:port:user:pass se copie en 1 clic."],
   ["Puis-je choisir la ville ?", `Oui : ville au hasard incluse, ou ville précise en option. Si la géolocalisation ne correspond pas au pays ou à la ville commandés, nous remplaçons l'IP.`],
-  ["Est-ce que ça m'évite tout bannissement ?", "Non, et méfiez-vous de ceux qui le promettent : les plateformes sanctionnent aussi le contenu, le comportement et l'appareil. Une IP propre, fixe et cohérente supprime en revanche une cause très fréquente d'alertes et de vérifications."],
-  ["Puis-je l'utiliser pour devenir éligible à la monétisation d'un autre pays ?", "Non. La monétisation TikTok et YouTube dépend de votre pays de résidence réel, vérifié par pièce d'identité, compte bancaire et données fiscales : une IP ne change rien à ces critères. Voir nos CGU."],
+  ["Puis-je cibler l'Allemagne ou les USA depuis l'Afrique ?", "Oui, c'est notre spécialité : choisissez le pays (et la ville) de votre public, votre compte se connecte toujours depuis cette IP dédiée."],
+  ["Mes comptes seront-ils protégés des blocages ?", "Des blocages liés à l'IP, oui : IP résidentielle, propre, dédiée et toujours la même. Le contenu et le comportement du compte restent, eux, sous votre responsabilité, comme sur toute plateforme."],
   ["HTTP ou SOCKS5 ? Bande passante ?", "Les deux protocoles sont inclus, la bande passante est illimitée."],
 ];
 
@@ -47,19 +47,19 @@ export default async function Home() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(16,185,129,0.18),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(236,72,153,0.14),transparent_55%)]" />
         <section className="relative mx-auto grid max-w-6xl gap-10 px-4 py-10 md:grid-cols-2 md:py-16">
           <div className="space-y-6">
-            <span className="inline-block rounded-full border border-pink-500/40 bg-pink-500/10 px-3 py-1 text-xs text-pink-200">Pour les créateurs TikTok & YouTube</span>
+            <span className="inline-block rounded-full border border-pink-500/40 bg-pink-500/10 px-3 py-1 text-xs text-pink-200">Pour les créateurs TikTok & YouTube en Afrique</span>
             <h1 className="text-4xl font-extrabold leading-tight md:text-5xl">
-              Une IP <span className="bg-gradient-to-r from-emerald-400 to-pink-400 bg-clip-text text-transparent">fixe, propre et bien localisée</span> pour chacun de vos comptes.
+              Ciblez l&apos;<span className="bg-gradient-to-r from-emerald-400 to-pink-400 bg-clip-text text-transparent">Allemagne, les USA ou la France</span> depuis l&apos;Afrique.
             </h1>
             <p className="text-lg text-slate-300">
-              Proxies ISP résidentiels dédiés aux USA, en France, au Royaume-Uni, au Canada et en Allemagne, jusqu&apos;à la ville. Fini les connexions qui changent de pays et les alertes de sécurité. Dès <b>{formatFcfa(BASE_PRICE[6] / 6)}</b>/mois, payé en Mobile Money.
+              Une IP résidentielle fixe et dédiée, localisée jusqu&apos;à la ville, pour que vos comptes TikTok et YouTube se connectent toujours depuis le pays de votre public. Fini les blocages et les alertes liés à votre IP. Dès <b>{formatFcfa(BASE_PRICE[6] / 6)}</b>/mois, payé en Mobile Money.
             </p>
             <div className="flex flex-wrap gap-3">
               <Link href="/dashboard/buy" className="btn-primary px-6 py-3 text-base">Choisir mon IP</Link>
               <a href="#pourquoi" className="btn-ghost px-6 py-3 text-base">Pourquoi une IP dédiée ?</a>
             </div>
             <ul className="grid grid-cols-2 gap-2 text-sm text-slate-300">
-              <li>✓ IP résidentielle ISP</li><li>✓ 1 IP = 1 compte</li><li>✓ Ville au choix</li><li>✓ Remplacement 24h</li>
+              <li>✓ 🇩🇪 🇺🇸 🇫🇷 🇬🇧 🇨🇦 jusqu&apos;à la ville</li><li>✓ 1 IP = 1 compte</li><li>✓ IP résidentielle fixe</li><li>✓ Remplacement 24h</li>
             </ul>
           </div>
           <div id="tarifs" className="scroll-mt-20"><PriceSimulator surcharges={surcharges} /></div>
@@ -67,6 +67,15 @@ export default async function Home() {
       </div>
 
       <div className="mx-auto max-w-6xl px-4">
+        <section className="pt-14">
+          <figure className="card mx-auto max-w-3xl border-emerald-500/30 bg-gradient-to-r from-emerald-500/5 to-pink-500/5 p-6 md:p-8">
+            <blockquote className="text-lg leading-relaxed md:text-xl">
+              « Depuis l&apos;Afrique, mes comptes se faisaient bloquer et je n&apos;arrivais pas à toucher le public que je visais. Avec une IP allemande fixe et dédiée, j&apos;ai arrêté les blocages et ciblé l&apos;Allemagne. C&apos;est exactement ce qu&apos;IPviral vous vend aujourd&apos;hui. »
+            </blockquote>
+            <figcaption className="mt-4 text-sm text-slate-400">— Le fondateur d&apos;IPviral 🇩🇪</figcaption>
+          </figure>
+        </section>
+
         <section id="pourquoi" className="scroll-mt-20 py-14">
           <h2 className="mb-1 text-2xl font-bold md:text-3xl">Pourquoi vos comptes reçoivent des alertes</h2>
           <p className="mb-6 text-slate-400">Pour une plateforme, votre adresse IP fait partie de votre identité. Si elle bouge ou paraît suspecte, elle vous vérifie.</p>
