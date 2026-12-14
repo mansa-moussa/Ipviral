@@ -4,15 +4,17 @@ import { requireUser } from "@/lib/auth";
 import { country } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { canReplace, REPLACE_WINDOW_MS } from "@/lib/orders";
-import { formatFcfa } from "@/lib/pricing";
+import { formatFcfa, quote } from "@/lib/pricing";
+import { getSurcharges } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
 export default async function Dashboard() {
   const user = await requireUser();
-  const [proxies, pendingOrders] = await Promise.all([
+  const [proxies, pendingOrders, surcharges] = await Promise.all([
     db.proxy.findMany({ where: { userId: user.id }, orderBy: [{ status: "asc" }, { expiresAt: "asc" }] }),
     db.order.findMany({ where: { userId: user.id, status: "PAID", fulfillment: { not: "DONE" } } }),
+    getSurcharges(),
   ]);
   const now = new Date();
   const rows: ProxyRow[] = proxies.map((p) => {
@@ -23,7 +25,10 @@ export default async function Dashboard() {
       daysLeft: Math.ceil((p.expiresAt.getTime() - now.getTime()) / 86400000),
       replaceable: canReplace(p, now),
       replaceUntil: canReplace(p, now) ? new Date(p.purchasedAt.getTime() + REPLACE_WINDOW_MS).toISOString() : null,
-      renewable: p.source === "PROVIDER" && p.status !== "SUSPENDED",
+      renewable: p.status !== "SUSPENDED",
+      city: p.city,
+      manual: p.source === "MANUAL",
+      renewPrices: Object.fromEntries(([1, 3, 6] as const).map((m) => [m, formatFcfa(quote(1, m, { city: !!p.city, clean: p.isVip }, surcharges).total)])) as ProxyRow["renewPrices"],
     };
   });
 
@@ -35,7 +40,7 @@ export default async function Dashboard() {
       </div>
       {pendingOrders.map((o) => (
         <div key={o.id} className="card mb-4 border-amber-500/40 text-sm text-amber-200">
-          Paiement de {formatFcfa(o.amountFcfa)} reçu — livraison en cours. Le support est prévenu en cas de retard.
+          Paiement de {formatFcfa(o.amountFcfa)} reçu — {o.fulfillment === "MANUAL_PENDING" ? "commande préparée par notre équipe, livraison sous 24h." : "livraison en cours. Le support est prévenu en cas de retard."}
         </div>
       ))}
       {rows.length === 0 ? (

@@ -66,6 +66,7 @@ Les emails sont affichés dans la console si `RESEND_API_KEY` est vide.
 
 ## Choix par rapport au cahier des charges
 
+- **Options payantes** : choix de la ville et IP vierge 0 % Fraud Score, en supplément par IP et par mois (prix modifiables dans `/admin`). Les IP vierges sont livrées par l'admin (section « Livraisons manuelles »), le client est prévenu « sous 24h ».
 - **Paiement ≠ livraison** : `fulfillment` (NOT_STARTED/IN_PROGRESS/DONE/FAILED) distinct de `status`. Un client payé
   dont la livraison échoue est visible dans l'admin, relancé par le CRON (3 essais) et relançable manuellement.
 - **On ne fait pas confiance au webhook** : après la signature, le statut et le montant sont re-vérifiés via l'API de la passerelle.

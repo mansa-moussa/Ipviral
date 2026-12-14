@@ -7,7 +7,8 @@ import { z } from "zod";
 import { endSession, hashPassword, requireAdmin, requireUser, startSession, verifyPassword } from "@/lib/auth";
 import { isCountry } from "@/lib/catalog";
 import { db } from "@/lib/db";
-import { fulfillOrder, replaceProxy, startCheckout } from "@/lib/orders";
+import { completeManualRenewal, deliverManualIp, fulfillOrder, replaceProxy, startCheckout } from "@/lib/orders";
+import { setSurcharges } from "@/lib/settings";
 import { encrypt } from "@/lib/crypto";
 import { isBootstrapAdmin } from "@/lib/env";
 import { syncBalances } from "@/lib/providers";
@@ -65,7 +66,10 @@ export async function checkoutAction(_: FormState, fd: FormData): Promise<FormSt
   if (!isCountry(countryCode)) return { error: "Pays invalide" };
   let url: string;
   try {
-    url = await startCheckout({ user, type: "NEW", countryCode, quantity: Number(fd.get("quantity")), durationMonths: Number(fd.get("months")) });
+    url = await startCheckout({
+      user, type: "NEW", countryCode, quantity: Number(fd.get("quantity")), durationMonths: Number(fd.get("months")),
+      city: String(fd.get("city") ?? "") || null, cleanIp: fd.get("clean") === "1",
+    });
   } catch (e) {
     console.error(e);
     return { error: e instanceof Error ? e.message : "Erreur lors de l'initialisation du paiement" };
@@ -186,5 +190,46 @@ export async function adminUpdateAccountAction(fd: FormData) {
 export async function adminSyncBalancesAction() {
   await requireAdmin();
   await syncBalances();
+  revalidatePath("/admin");
+}
+
+// ---------- Options payantes & livraisons manuelles ----------
+
+export async function adminSetSurchargesAction(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const city = Number(fd.get("city")), clean = Number(fd.get("clean"));
+  if (![city, clean].every((n) => Number.isInteger(n) && n >= 0 && n <= 100000)) return { error: "Montants invalides (entiers en FCFA)." };
+  await setSurcharges({ city, clean });
+  revalidatePath("/", "layout");
+  return { ok: `Suppléments enregistrés : ville +${city} F, IP vierge +${clean} F (par IP et par mois).` };
+}
+
+const manualSchema = z.object({
+  orderId: z.string().min(1),
+  ipAddress: z.string().trim().regex(/^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+$/, "IP invalide"),
+  httpPort: z.coerce.number().int().min(1).max(65535),
+  socksPort: z.coerce.number().int().min(1).max(65535),
+  username: z.string().trim().min(1),
+  password: z.string().min(1),
+  ref: z.string().trim().optional(),
+});
+
+export async function adminDeliverManualAction(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const parsed = manualSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(" · ") };
+  const { orderId, ...creds } = parsed.data;
+  try {
+    await deliverManualIp(orderId, creds);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Erreur" };
+  }
+  revalidatePath("/admin");
+  return { ok: `IP ${creds.ipAddress} livrée.` };
+}
+
+export async function adminCompleteRenewalAction(fd: FormData) {
+  await requireAdmin();
+  await completeManualRenewal(String(fd.get("orderId")));
   revalidatePath("/admin");
 }

@@ -36,11 +36,12 @@ export function proxywingClient(apiKey: string, label: string): ProviderClient {
     return text ? JSON.parse(text) : {};
   }
   return {
-    async buyOne({ countryCode, months, idempotencyKey }) {
+    async buyOne({ countryCode, city, months, idempotencyKey }) {
       const j = await call("/orders/isp", {
         method: "POST",
         idempotencyKey,
-        body: JSON.stringify({ country: countryCode, quantity: 1, period_months: months, protocols: ["http", "socks5"] }),
+        // TODO(ProxyWing) : vérifier le nom du champ ville (ou l'ID de localisation) dans leur doc.
+        body: JSON.stringify({ country: countryCode, ...(city ? { city } : {}), quantity: 1, period_months: months, protocols: ["http", "socks5"] }),
       });
       const orderId = String(j.order_id ?? j.id);
       const raw = (j.proxies?.[0] ?? (await call(`/orders/${orderId}`)).proxies?.[0]) as Record<string, unknown>;

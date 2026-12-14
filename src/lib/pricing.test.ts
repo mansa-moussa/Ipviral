@@ -17,6 +17,14 @@ describe("quote", () => {
   it("arrondit à 100 FCFA", () => {
     for (const q of [1, 2, 3, 4, 5, 7, 11, 20]) for (const d of [1, 3, 6]) expect(quote(q, d).total % 100).toBe(0);
   });
+  it("ajoute les options ville et IP vierge par IP et par mois, sans remise", () => {
+    expect(quote(1, 1, { city: true }).total).toBe(3500);
+    expect(quote(1, 3, { clean: true }).total).toBe(7500 + 6000);
+    const q = quote(3, 1, { city: true, clean: true });
+    expect(q.total).toBe(8000 + 1500 + 6000);
+    expect(q.discount).toBe(1000);
+    expect(quote(1, 1, { city: true }, { city: 1000, clean: 0 }).total).toBe(4000);
+  });
   it("rejette les entrées invalides", () => {
     expect(() => quote(0, 1)).toThrow();
     expect(() => quote(21, 1)).toThrow();

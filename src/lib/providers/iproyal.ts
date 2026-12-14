@@ -42,10 +42,12 @@ export function iproyalClient(apiKey: string, label: string): ProviderClient {
     return text ? JSON.parse(text) : {};
   }
   return {
-    async buyOne({ countryCode, months }) {
-      const location = cfgJson("IPROYAL_LOCATIONS")[countryCode];
+    async buyOne({ countryCode, city, months }) {
+      // IPROYAL_LOCATIONS : clés "US" (ville au hasard) et "US:New York" (ville précise) -> location_id
+      const locations = cfgJson("IPROYAL_LOCATIONS");
+      const location = city ? locations[`${countryCode}:${city}`] : locations[countryCode];
       const plan = cfgJson("IPROYAL_PLANS")[String(months)];
-      if (!location) throw new ProviderError("OUT_OF_STOCK", `${label}: pays ${countryCode} non configuré`);
+      if (!location) throw new ProviderError("OUT_OF_STOCK", `${label}: ${city ? `${city}, ` : ""}${countryCode} non disponible`);
       if (!plan) throw new ProviderError("OTHER", `${label}: plan ${months} mois non configuré`);
       const j = await call("/orders", {
         method: "POST",

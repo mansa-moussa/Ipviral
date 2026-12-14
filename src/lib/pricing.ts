@@ -13,6 +13,11 @@ export const VOLUME_TIERS = [
   { minQty: 3, num: 8, den: 9 },
 ] as const;
 
+/** Suppléments par IP et par mois (FCFA). Valeurs par défaut, modifiables dans l'admin. */
+export type Surcharges = { city: number; clean: number };
+export const DEFAULT_SURCHARGES: Surcharges = { city: 500, clean: 2000 };
+export type Options = { city?: boolean; clean?: boolean };
+
 export type Quote = {
   quantity: number;
   durationMonths: Duration;
@@ -21,11 +26,17 @@ export type Quote = {
   discount: number;
   total: number;
   perIpPerMonth: number;
+  cityFee: number;
+  cleanFee: number;
 };
 
 const roundTo100 = (n: number) => Math.round(n / 100) * 100;
 
-export function quote(quantity: number, durationMonths: number): Quote {
+/**
+ * Prix total. La remise volume s'applique au prix de base ; les options (ville, IP vierge)
+ * s'ajoutent ensuite, par IP et par mois, sans remise.
+ */
+export function quote(quantity: number, durationMonths: number, opts: Options = {}, s: Surcharges = DEFAULT_SURCHARGES): Quote {
   if (!Number.isInteger(quantity) || quantity < MIN_QTY || quantity > MAX_QTY)
     throw new Error(`Quantité invalide (${MIN_QTY}-${MAX_QTY})`);
   if (!isDuration(durationMonths)) throw new Error("Durée invalide (1, 3 ou 6 mois)");
@@ -33,15 +44,20 @@ export function quote(quantity: number, durationMonths: number): Quote {
   const unitPrice = BASE_PRICE[durationMonths];
   const subtotal = unitPrice * quantity;
   const tier = VOLUME_TIERS.find((t) => quantity >= t.minQty);
-  const total = tier ? roundTo100((subtotal * tier.num) / tier.den) : subtotal;
+  const base = tier ? roundTo100((subtotal * tier.num) / tier.den) : subtotal;
+  const cityFee = opts.city ? s.city * quantity * durationMonths : 0;
+  const cleanFee = opts.clean ? s.clean * quantity * durationMonths : 0;
+  const total = base + cityFee + cleanFee;
   return {
     quantity,
     durationMonths,
     unitPrice,
     subtotal,
-    discount: subtotal - total,
+    discount: subtotal - base,
     total,
     perIpPerMonth: Math.round(total / quantity / durationMonths),
+    cityFee,
+    cleanFee,
   };
 }
 

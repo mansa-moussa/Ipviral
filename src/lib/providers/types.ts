@@ -17,7 +17,7 @@ export class ProviderError extends Error {
 
 /** Client pour UN compte fournisseur (une clé API). */
 export interface ProviderClient {
-  buyOne(p: { countryCode: string; months: number; idempotencyKey: string }): Promise<{ proxy: ProvisionedProxy; costUsd: number }>;
+  buyOne(p: { countryCode: string; city?: string | null; months: number; idempotencyKey: string }): Promise<{ proxy: ProvisionedProxy; costUsd: number }>;
   extend(p: { externalOrderId: string; months: number }): Promise<{ expiresAt: Date; costUsd: number }>;
   replace(p: { externalOrderId: string }): Promise<{ proxy: ProvisionedProxy }>;
   balanceUsd(): Promise<number>;

@@ -8,9 +8,8 @@ export type ProxyRow = {
   id: string; flag: string; country: string; ip: string; httpPort: number; socksPort: number;
   username: string; password: string; expiresAt: string; status: "ACTIVE" | "EXPIRED" | "SUSPENDED";
   daysLeft: number; replaceable: boolean; replaceUntil: string | null; isVip: boolean; renewable: boolean;
+  city: string | null; manual: boolean; renewPrices: Record<1 | 3 | 6, string>;
 };
-
-const PRICES = { 1: "3 000", 3: "7 500", 6: "13 500" } as const;
 
 export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
   const [proto, setProto] = useState<"http" | "socks5">("http");
@@ -47,8 +46,8 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-2xl">{p.flag}</span>
-                <span className="font-semibold">{p.country}</span>
-                {p.isVip && <span className="rounded bg-amber-500/20 px-2 text-xs text-amber-300">VIP</span>}
+                <span className="font-semibold">{p.city ? `${p.city}, ` : ""}{p.country}</span>
+                {p.isVip && <span className="rounded bg-amber-500/20 px-2 text-xs text-amber-300">IP vierge</span>}
               </div>
               <Status s={p.status} soon={soon} />
             </div>
@@ -73,12 +72,13 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
             {open?.id === p.id && open.kind === "renew" && (
               <SubmitForm action={renewAction} submit="Payer et prolonger" className="space-y-2 rounded-xl border border-slate-800 p-3">
                 <input type="hidden" name="proxyId" value={p.id} />
-                <p className="text-sm text-slate-300">Conservez exactement l&apos;IP <b>{p.ip}</b> :</p>
+                <p className="text-sm text-slate-300">Conservez exactement l&apos;IP <b>{p.ip}</b>{(p.city || p.isVip) && " (options incluses)"} :</p>
+                {p.manual && <p className="text-xs text-amber-300">Prolongation confirmée par notre équipe sous 24h.</p>}
                 <div className="grid grid-cols-3 gap-2">
                   {([1, 3, 6] as const).map((m) => (
                     <label key={m} className="cursor-pointer rounded-xl border border-slate-700 p-2 text-center text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-500/10">
                       <input type="radio" name="months" value={m} defaultChecked={m === 3} className="sr-only" />
-                      <b>{m} mois</b><br /><span className="text-xs text-slate-400">{PRICES[m]} F</span>
+                      <b>{m} mois</b><br /><span className="text-xs text-slate-400">{p.renewPrices[m]}</span>
                     </label>
                   ))}
                 </div>

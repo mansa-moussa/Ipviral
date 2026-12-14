@@ -1,5 +1,7 @@
-import { adminRetryAction, adminSetProxyStatusAction, adminSyncBalancesAction, adminUpdateAccountAction } from "@/app/actions";
+import { adminCompleteRenewalAction, adminRetryAction, adminSetProxyStatusAction, adminSyncBalancesAction, adminUpdateAccountAction } from "@/app/actions";
 import { AccountForm } from "@/components/AccountForm";
+import { DeliverForm, SurchargesForm } from "@/components/AdminForms";
+import { getSurcharges } from "@/lib/settings";
 import { VipForm } from "@/components/VipForm";
 import { requireAdmin } from "@/lib/auth";
 import { country } from "@/lib/catalog";
@@ -14,14 +16,16 @@ export default async function Admin() {
   const rate = Number(process.env.USD_TO_FCFA ?? 620);
   const since30 = new Date(Date.now() - 30 * 86400000);
 
-  const [all, month, failed, replacements, proxies, orders, accounts] = await Promise.all([
+  const [all, month, failed, replacements, proxies, orders, accounts, manual, surcharges] = await Promise.all([
     db.order.aggregate({ where: { status: "PAID" }, _sum: { amountFcfa: true, costUsd: true }, _count: true }),
     db.order.aggregate({ where: { status: "PAID", paidAt: { gte: since30 } }, _sum: { amountFcfa: true, costUsd: true }, _count: true }),
-    db.order.findMany({ where: { status: "PAID", fulfillment: { in: ["FAILED", "NOT_STARTED", "IN_PROGRESS"] } }, include: { user: true }, orderBy: { paidAt: "asc" } }),
+    db.order.findMany({ where: { status: "PAID", fulfillment: { in: ["FAILED", "NOT_STARTED", "IN_PROGRESS"] }, paidAt: { lt: new Date(Date.now() - 2 * 60_000) } }, include: { user: true }, orderBy: { paidAt: "asc" } }),
     db.replacementRequest.findMany({ take: 20, orderBy: { createdAt: "desc" }, include: { user: true } }),
     db.proxy.findMany({ where: { status: { not: "EXPIRED" } }, include: { user: true, providerAccount: { select: { label: true } } }, orderBy: { expiresAt: "asc" }, take: 200 }),
     db.order.findMany({ take: 15, orderBy: { createdAt: "desc" }, include: { user: true } }),
     db.providerAccount.findMany({ orderBy: [{ isActive: "desc" }, { priority: "asc" }], include: { _count: { select: { proxies: { where: { status: "ACTIVE" } } } } } }),
+    db.order.findMany({ where: { status: "PAID", fulfillment: "MANUAL_PENDING" }, include: { user: true, targetProxy: true, _count: { select: { proxies: true } } }, orderBy: { paidAt: "asc" } }),
+    getSurcharges(),
   ]);
 
   const fin = (a: typeof all) => {
@@ -60,6 +64,31 @@ export default async function Admin() {
           </Table>
         </section>
       )}
+
+      {manual.length > 0 && (
+        <section className="card space-y-4 border-amber-400/60">
+          <h2 className="font-semibold text-amber-300">💎 Livraisons manuelles à faire ({manual.length})</h2>
+          <p className="text-xs text-slate-400">IP vierges (0 % Fraud Score) et IP manuelles : achetez chez le fournisseur secondaire puis saisissez les identifiants. Le client est livré par email automatiquement.</p>
+          {manual.map((o) => (
+            <div key={o.id} className="space-y-3 rounded-xl border border-slate-800 p-4">
+              <p className="text-sm">
+                <b>{o.user.email}</b> · {o.type === "NEW" ? `${o._count.proxies}/${o.quantity} IP vierge(s) livrée(s)` : `prolongation de ${o.targetProxy?.ipAddress}`} ·{" "}
+                {o.city ? `${o.city}, ` : "ville au hasard, "}{o.countryCode} · {o.durationMonths} mois · {formatFcfa(o.amountFcfa)} · payée le {o.paidAt?.toLocaleString("fr-FR")}
+              </p>
+              {o.type === "NEW" ? (
+                <DeliverForm orderId={o.id} />
+              ) : (
+                <form action={adminCompleteRenewalAction}><input type="hidden" name="orderId" value={o.id} /><button className="btn-primary">Prolongation faite chez le fournisseur ✓</button></form>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Prix des options</h2>
+        <SurchargesForm city={surcharges.city} clean={surcharges.clean} />
+      </section>
 
       <section className="card space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -118,7 +147,7 @@ export default async function Admin() {
         <Table head={["Client", "Pays", "IP", "Compte", "Expire", "Statut", ""]}>
           {proxies.map((p) => (
             <tr key={p.id}>
-              <td>{p.user.email}</td><td>{country(p.countryCode)?.flag} {p.countryCode}</td><td className="font-mono">{p.ipAddress}</td>
+              <td>{p.user.email}</td><td>{country(p.countryCode)?.flag} {p.city ? `${p.city}, ` : ""}{p.countryCode}</td><td className="font-mono">{p.ipAddress}</td>
               <td>{p.isVip ? "VIP" : p.providerAccount?.label ?? p.source}</td><td>{p.expiresAt.toLocaleDateString("fr-FR")}</td><td>{p.status}</td>
               <td>
                 <form action={adminSetProxyStatusAction}>
@@ -136,7 +165,7 @@ export default async function Admin() {
         <h2 className="mb-3 font-semibold">Dernières commandes</h2>
         <Table head={["Date", "Client", "Type", "Détail", "Montant", "Paiement", "Livraison"]}>
           {orders.map((o) => (
-            <tr key={o.id}><td>{o.createdAt.toLocaleString("fr-FR")}</td><td>{o.user.email}</td><td>{o.type}</td><td>{o.quantity}× {o.countryCode} · {o.durationMonths}m</td><td>{formatFcfa(o.amountFcfa)}</td><td>{o.status}</td><td>{o.fulfillment}</td></tr>
+            <tr key={o.id}><td>{o.createdAt.toLocaleString("fr-FR")}</td><td>{o.user.email}</td><td>{o.type}</td><td>{o.quantity}× {o.city ? `${o.city}, ` : ""}{o.countryCode} · {o.durationMonths}m{o.cleanIp && " · 💎"}</td><td>{formatFcfa(o.amountFcfa)}</td><td>{o.status}</td><td>{o.fulfillment}</td></tr>
           ))}
         </Table>
       </section>

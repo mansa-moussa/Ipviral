@@ -1,11 +1,16 @@
 import { PriceSimulator } from "@/components/PriceSimulator";
 import { BASE_PRICE, formatFcfa } from "@/lib/pricing";
+import { getSurcharges } from "@/lib/settings";
+
+export const dynamic = "force-dynamic";
 
 const TOOLS = ["AdsPower", "Dolphin{anty}", "GoLogin", "Multilogin", "Shadowrocket"];
 const FEATURES = [
   ["⚡", "Livraison en 2 minutes", "Payez, vos identifiants s'affichent automatiquement et arrivent par email."],
   ["📱", "Sans carte internationale", "Orange Money, MTN MoMo, Wave, Moov, Airtel ou carte locale, en FCFA."],
   ["🛡️", "Remplacement 24h", "IP bloquée sur votre plateforme cible ? Remplacement gratuit en 1 clic pendant 24h."],
+  ["📍", "Choisissez votre ville", "New York, Miami, Paris, Londres, Toronto… ou ville au hasard, incluse."],
+  ["💎", "IP vierge 0 % Fraud Score", "En option : IP jamais utilisée, vérifiée à la main, pour vos comptes les plus sensibles."],
   ["🔁", "Gardez la même IP", "Prolongez exactement la même adresse IP pour 1, 3 ou 6 mois."],
 ];
 const FAQ = [
@@ -15,7 +20,8 @@ const FAQ = [
   ["Que se passe-t-il à l'expiration ?", "Vous recevez un rappel 3 jours avant. Sans renouvellement, l'IP est désactivée et peut être réattribuée."],
 ];
 
-export default function Home() {
+export default async function Home() {
+  const surcharges = await getSurcharges();
   return (
     <div className="mx-auto max-w-6xl px-4">
       <section className="grid gap-10 py-10 md:grid-cols-2 md:py-20">
@@ -30,10 +36,10 @@ export default function Home() {
             <div className="flex flex-wrap gap-2">{TOOLS.map((t) => <span key={t} className="rounded-lg bg-slate-800 px-3 py-1 text-sm">{t}</span>)}</div>
           </div>
         </div>
-        <div id="tarifs" className="scroll-mt-20"><PriceSimulator /></div>
+        <div id="tarifs" className="scroll-mt-20"><PriceSimulator surcharges={surcharges} /></div>
       </section>
 
-      <section className="grid gap-4 pb-12 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-4 pb-12 sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map(([i, t, d]) => (
           <div key={t} className="card"><div className="text-2xl">{i}</div><h3 className="mt-2 font-semibold">{t}</h3><p className="mt-1 text-sm text-slate-400">{d}</p></div>
         ))}

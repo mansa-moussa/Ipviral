@@ -49,7 +49,7 @@ async function autoDisable(acc: ProviderAccount, reason: string) {
  * Achète une IP en parcourant les comptes actifs par priorité, avec bascule automatique.
  * Retourne aussi le compte utilisé, à enregistrer sur le proxy (providerAccountId).
  */
-export async function buyWithFailover(p: { countryCode: string; months: number; idempotencyKey: string }) {
+export async function buyWithFailover(p: { countryCode: string; city?: string | null; months: number; idempotencyKey: string }) {
   const accounts = await db.providerAccount.findMany({ where: { isActive: true }, orderBy: [{ priority: "asc" }, { balanceUsd: "desc" }] });
   const tried: string[] = [];
   for (const acc of accounts) {
