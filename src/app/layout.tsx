@@ -9,8 +9,8 @@ import { after } from "next/server";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: `${BRAND} — Proxies ISP statiques payables en Mobile Money`,
-  description: "Proxies ISP dédiés (HTTP & SOCKS5) livrés en 2 minutes. Paiement Orange Money, MTN MoMo, Wave, Moov, carte. Remplacement gratuit sous 24h.",
+  title: `${BRAND} — IP dédiées pour créateurs TikTok & YouTube, payables en Mobile Money`,
+  description: "Proxies ISP résidentiels dédiés (USA, France, UK, Canada, Allemagne, ville au choix) pour créateurs et agences. Livrés en 2 minutes, payés en Mobile Money. Remplacement gratuit 24h.",
 };
 export const viewport: Viewport = { themeColor: "#020617", width: "device-width", initialScale: 1 };
 

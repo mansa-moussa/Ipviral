@@ -12,6 +12,8 @@ export default function CGU() {
       <h2>2. Usages interdits</h2>
       <p>Il est strictement interdit d&apos;utiliser les proxies pour : toute activité illégale ; l&apos;envoi de spam ou de messages non sollicités ; le phishing ou l&apos;usurpation d&apos;identité ; la fraude bancaire, la fraude à la carte ou aux moyens de paiement ; le piratage, les attaques par déni de service ou l&apos;accès non autorisé à des systèmes ; la diffusion de contenus illicites.</p>
       <p><b>Tout manquement entraîne la coupure immédiate du service, sans préavis ni remboursement</b>, et peut donner lieu à un signalement aux autorités compétentes.</p>
+      <h2>2 bis. Règles des plateformes tierces</h2>
+      <p>Le client s&apos;engage à respecter les conditions des plateformes qu&apos;il utilise (TikTok, YouTube, etc.). Les proxies ne doivent pas servir à fausser son pays de résidence pour accéder à un programme de monétisation, de rémunération ou de paiement réservé à d&apos;autres pays, ni à contourner une suspension. {BRAND} ne garantit pas l&apos;absence de restriction ou de bannissement, qui dépendent aussi du contenu, du comportement et de l&apos;appareil du client.</p>
       <h2>3. Livraison</h2>
       <p>Les identifiants sont délivrés automatiquement après confirmation du paiement, généralement en moins de 2 minutes. En cas de retard technique, la livraison est relancée automatiquement et le support est notifié.</p>
       <h2>4. Durée et renouvellement</h2>

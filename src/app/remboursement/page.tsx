@@ -8,6 +8,8 @@ export default function Refund() {
       <h1 className="text-3xl font-bold text-white">Politique de remboursement</h1>
       <h2>Garantie de remplacement 24h</h2>
       <p>Si une IP est bloquée sur votre plateforme cible, vous pouvez la remplacer gratuitement depuis votre espace, en un clic, pendant les <b>24 heures</b> suivant l&apos;achat. Un remplacement automatique est inclus par IP.</p>
+      <h2>Localisation</h2>
+      <p>Si la géolocalisation de l&apos;IP livrée ne correspond pas au pays ou à la ville commandés, contactez le support avec une capture d&apos;un service de géolocalisation : l&apos;IP est remplacée gratuitement.</p>
       <h2>Remboursement</h2>
       <p>Les proxies étant des services numériques livrés immédiatement, ils ne sont pas remboursables une fois livrés. Exceptions : paiement débité sans livraison sous 24 heures (remboursement intégral ou livraison au choix du client) ; double paiement pour une même commande.</p>
       <h2>Exclusions</h2>
