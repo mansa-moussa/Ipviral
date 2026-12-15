@@ -195,7 +195,7 @@ async function routeToManual(orderId: string) {
     await alertAdmin(`À livrer manuellement : ${what}`, `Client : ${order.user.email}\nCommande : ${order.id}\nÀ traiter dans /admin, section « Livraisons manuelles ».`);
     await sendEmail({
       to: order.user.email,
-      subject: "Paiement reçu — préparation de votre commande",
+      subject: "Paiement reçu, préparation de votre commande",
       html: `<p>Merci ! Votre commande (${escapeHtml(what)}) est préparée par notre équipe et vous sera livrée sous 24h maximum, par email et dans <a href="${appUrl()}/dashboard">votre espace</a>.</p>`,
     });
   }
@@ -247,7 +247,7 @@ async function sendDeliveryEmail(orderId: string) {
   const cname = countryName(o.countryCode);
   const url = `${appUrl()}/dashboard`;
   if (o.type === "NEW") {
-    const rows = o.proxies.map((p) => `<li>${p.city ? `${escapeHtml(p.city)} — ` : ""}${p.isVip ? "IP vierge — " : ""}<code>${p.ipAddress}:${p.httpPort}:${escapeHtml(p.username)}:${escapeHtml(p.password)}</code> (HTTP) — SOCKS5 port ${p.socksPort}</li>`).join("");
+    const rows = o.proxies.map((p) => `<li>${p.city ? `${escapeHtml(p.city)} : ` : ""}${p.isVip ? "IP vierge : " : ""}<code>${p.ipAddress}:${p.httpPort}:${escapeHtml(p.username)}:${escapeHtml(p.password)}</code> (HTTP), SOCKS5 port ${p.socksPort}</li>`).join("");
     await sendEmail({ to: o.user.email, subject: `Vos ${o.quantity} proxy(s) ${cname} sont prêts`, html: `<p>Merci pour votre achat !</p><ul>${rows}</ul><p>Remplacement gratuit sous 24h si une IP est bloquée : <a href="${url}">votre espace</a>.</p>` });
   } else {
     await sendEmail({ to: o.user.email, subject: `IP ${o.targetProxy!.ipAddress} prolongée`, html: `<p>Votre IP ${o.targetProxy!.ipAddress} est prolongée jusqu'au ${o.targetProxy!.expiresAt.toLocaleDateString("fr-FR")}.</p><p><a href="${url}">Voir mes proxies</a></p>` });
@@ -307,6 +307,6 @@ export async function completeReplacement(requestId: string, c: ManualCreds) {
   await sendEmail({
     to: req.user.email,
     subject: "Votre IP a été remplacée",
-    html: `<p>Votre IP ${escapeHtml(req.oldIp)} est remplacée par <b>${escapeHtml(creds.ipAddress)}</b>.</p><p><code>${escapeHtml(creds.ipAddress)}:${creds.httpPort}:${escapeHtml(creds.username)}:${escapeHtml(creds.password)}</code> (HTTP) — SOCKS5 port ${creds.socksPort}</p><p><a href="${appUrl()}/dashboard/proxies">Voir mes proxies</a></p>`,
+    html: `<p>Votre IP ${escapeHtml(req.oldIp)} est remplacée par <b>${escapeHtml(creds.ipAddress)}</b>.</p><p><code>${escapeHtml(creds.ipAddress)}:${creds.httpPort}:${escapeHtml(creds.username)}:${escapeHtml(creds.password)}</code> (HTTP), SOCKS5 port ${creds.socksPort}</p><p><a href="${appUrl()}/dashboard/proxies">Voir mes proxies</a></p>`,
   });
 }

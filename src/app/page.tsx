@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Icon } from "@/components/ui";
+import { Flag, Icon } from "@/components/ui";
 import { ProofGallery } from "@/components/ProofGallery";
 import { getCatalog } from "@/lib/catalog-server";
 import { durationLabel, formatFcfa, optionFee, planPrice, quote } from "@/lib/pricing";
@@ -7,7 +7,9 @@ import { getPrices } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
-const PAYMENTS = ["Orange Money", "MTN MoMo", "Wave", "Moov Money", "Airtel Money", "Visa / Mastercard"];
+const PAYMENTS: [string, string][] = [["Orange Money", "#ff7900"], ["MTN MoMo", "#ffcb05"], ["Wave", "#1dc8f2"], ["Moov Money", "#0067b1"], ["Airtel Money", "#e40000"], ["Visa", "#1a1f71"], ["Mastercard", "#eb001b"]];
+const INCLUDED = ["IP résidentielle ISP dédiée", "Ciblage par pays et par ville", "HTTP et SOCKS5", "Bande passante illimitée", "Sessions illimitées", "Livraison en 2 minutes", "Remplacement gratuit sous 24 h", "Support en français sur WhatsApp"];
+const PLAN_NOTE: Record<number, string> = { 1: "Pour tester une IP avant de vous engager", 30: "Pour lancer un compte TikTok ou YouTube", 60: "Pour faire grandir un compte sans changer d'IP", 90: "Pour vos comptes installés, au meilleur prix" };
 const TOOLS: [string, string][] = [["AdsPower", "PC"], ["Multilogin", "PC"], ["GoLogin", "PC"], ["Dolphin Anty", "PC"], ["Super Proxy", "iPhone"], ["Shadowrocket", "iPhone"]];
 const COMPARE: [string, string, string][] = [
   ["Paiement Mobile Money (Orange, MTN, Wave)", "Oui", "Rarement : carte ou crypto"],
@@ -21,9 +23,9 @@ const COMPARE: [string, string, string][] = [
 export default async function Home() {
   const [cat, prices] = await Promise.all([getCatalog(), getPrices()]);
   const inStock = cat.countries.filter((c) => c.inStock);
-  const plans = cat.plans.filter((p) => p.days >= 30).slice(0, 3);
-  const trial = cat.plans.find((p) => p.days < 30);
-  const from = Math.round(Math.min(...plans.map((p) => planPrice(prices, p.days) / Math.max(1, p.days / 30))));
+  const plans = cat.plans.slice(0, 4);
+  const bestDays = plans.some((p) => p.days === 60) ? 60 : plans[Math.min(1, plans.length - 1)]?.days;
+  const from = Math.round(Math.min(...plans.filter((p) => p.days >= 30).map((p) => planPrice(prices, p.days) / Math.max(1, p.days / 30))));
   const month = plans.find((p) => p.days === 30) ?? plans[0];
   const buy = (q: Record<string, string>) => `/dashboard/buy?${new URLSearchParams(q)}`;
 
@@ -32,99 +34,142 @@ export default async function Home() {
     ["Puis-je garder la même IP ?", "Oui. Prolongez-la avant sa date d'expiration depuis votre espace : l'adresse ne change pas."],
     ["Quels pays sont disponibles ?", `${inStock.length} pays en ce moment, dont l'Allemagne, la France, le Royaume-Uni, les États-Unis et l'Espagne. Le stock est mis à jour en direct.`],
     ["Et si mon IP ne fonctionne pas ?", "Vous pouvez demander son remplacement gratuit pendant les 24 heures qui suivent l'achat."],
-    ["Comment payer ?", "Orange Money, MTN MoMo, Wave, Moov Money, Airtel Money ou carte Visa / Mastercard, en FCFA."],
+    ["Comment payer ?", "Orange Money, MTN MoMo, Wave, Moov Money, Airtel Money ou carte Visa ou Mastercard, en FCFA."],
   ];
+
+  const demo = inStock.find((c) => c.code === "DE") ?? inStock[0];
+  const demoCity = demo?.cities.find((x) => x.inStock)?.name ?? "";
 
   return (
     <>
-      <section className="px-5 pt-20 pb-16 text-center md:pt-24">
-        <div className="mx-auto max-w-6xl">
-          <span className="eyebrow">Le proxy des créateurs de contenu</span>
-          <h1 className="mx-auto mt-5 max-w-4xl text-[40px] leading-[1.08] font-bold tracking-[-0.03em] md:text-[56px]">
-            Publiez depuis l&apos;Afrique.<br />Visez les marchés qui paient.
-          </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-lg text-slate-600 md:text-[19px]">
-            Des IP fixes en Allemagne, en France, au Royaume-Uni, aux États-Unis, en Espagne et dans {Math.max(0, inStock.length - 5)} autres pays pour vos comptes TikTok et YouTube. Payées en Mobile Money, livrées en 2 minutes.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href="#tarifs" className="btn-primary">Choisir mon IP — dès {formatFcfa(from)}</Link>
-            <Link href="#comparatif" className="btn-ghost">Pourquoi IPviral</Link>
+      <section className="px-5 pt-16 pb-14 md:pt-20">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 lg:grid-cols-[1.1fr_1fr] [&>*]:min-w-0">
+          <div>
+            <span className="eyebrow">Le proxy des créateurs de contenu</span>
+            <h1 className="mt-5 text-[36px] leading-[1.1] font-bold tracking-[-0.03em] md:text-[44px]">
+              Publiez depuis l&apos;Afrique.<br />Visez les marchés qui paient.
+            </h1>
+            <ul className="mt-7 grid gap-2.5 text-[15px] text-slate-700">
+              {[
+                `IP résidentielles fixes dans ${inStock.length} pays`,
+                "Ciblage par pays et par ville",
+                "Une IP dédiée, rien qu'à vous",
+                "HTTP et SOCKS5, bande passante illimitée",
+                "Paiement Orange Money, MTN, Wave ou carte",
+                "Remplacement gratuit sous 24 h",
+              ].map((t) => <li key={t} className="flex gap-2.5"><Icon name="check" size={18} className="mt-0.5 shrink-0 text-brand" />{t}</li>)}
+            </ul>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/dashboard/buy" className="btn-primary min-w-40">Acheter</Link>
+              <Link href="#tarifs" className="btn-ghost min-w-40">Voir les tarifs</Link>
+            </div>
+            <p className="mt-4 text-sm text-slate-500">À partir de {formatFcfa(from)} par IP et par mois.</p>
           </div>
-          <div className="mt-7 flex flex-wrap justify-center gap-2">
-            {PAYMENTS.map((p) => <span key={p} className="rounded-full border border-slate-200 px-3 py-1.5 text-[13px] text-slate-600">{p}</span>)}
-          </div>
-          <div className="mt-16 grid grid-cols-2 overflow-hidden rounded-2xl border border-slate-200 text-left md:grid-cols-4">
-            {[
-              [month ? formatFcfa(planPrice(prices, month.days)) : "", "par IP et par mois"],
-              ["2 minutes", "entre le paiement et l'IP"],
-              [`${inStock.length} pays`, "en stock en ce moment"],
-              ["HTTP · SOCKS5", "bande passante illimitée"],
-            ].map(([k, v], i) => (
-              <div key={k} className={`p-6 ${i % 2 ? "border-l" : ""} ${i > 1 ? "border-t md:border-t-0 md:border-l" : ""} border-slate-200`}>
-                <strong className="block text-[22px] tracking-tight">{k}</strong>
-                <span className="text-sm text-slate-500">{v}</span>
+
+          {demo && (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 shadow-[0_24px_48px_-28px_rgba(15,23,42,.35)]">
+              <div className="rounded-xl border border-slate-200 bg-white">
+                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+                  <span className="text-sm font-semibold">Mes proxies</span>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">Actif</span>
+                </div>
+                <div className="space-y-4 p-5">
+                  <div className="flex items-center gap-3">
+                    <Flag code={demo.code} size="lg" />
+                    <div>
+                      <p className="font-semibold">{demoCity ? `${demoCity}, ${demo.name}` : demo.name}</p>
+                      <p className="text-[13px] text-slate-500">ISP statique · expire dans 30 jours</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3 font-mono text-[13px] text-slate-700">
+                    <span className="truncate">203.0.113.36:12323:ipv_k7m2:••••••</span>
+                    <span className="flex shrink-0 items-center gap-1.5 font-sans text-xs font-semibold text-brand"><Icon name="copy" size={14} />Copier</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                    {[["HTTP", "12323"], ["SOCKS5", "12324"], ["Trafic", "Illimité"]].map(([k, v]) => (
+                      <div key={k} className="rounded-lg border border-slate-100 px-2 py-2.5"><p className="text-slate-500">{k}</p><p className="mt-0.5 font-semibold">{v}</p></div>
+                    ))}
+                  </div>
+                </div>
               </div>
-            ))}
+            </div>
+          )}
+        </div>
+
+        <div className="mx-auto mt-16 max-w-6xl border-t border-slate-200 pt-8">
+          <p className="text-center text-[13px] font-medium text-slate-500">Compatible avec vos outils</p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-4">
+            {TOOLS.map(([t]) => <span key={t} className="text-[17px] font-semibold tracking-tight text-slate-400">{t}</span>)}
           </div>
         </div>
       </section>
 
       <section id="pays" className="scroll-mt-16 border-y border-slate-200 bg-slate-50 py-24">
         <div className="mx-auto max-w-6xl px-5">
-          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="text-3xl font-bold tracking-tight md:text-4xl">Les pays que visent les créateurs</h2>
-              <p className="mt-3 text-slate-500">IP résidentielles ISP fixes : la même adresse tant que vous renouvelez. Stock mis à jour en direct.</p>
-            </div>
-            <Link href="/pays" className="btn-ghost btn-sm">Voir les {cat.countries.length} pays</Link>
-          </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            {inStock.slice(0, 10).map((c) => {
+          <h2 className="text-center text-3xl font-bold tracking-tight md:text-4xl">Les pays que visent les créateurs</h2>
+          <p className="mt-3 mb-10 text-center text-slate-500">La même adresse tant que vous renouvelez. Stock mis à jour en direct.</p>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+            {inStock.slice(0, 12).map((c) => {
               const cities = c.cities.filter((x) => x.inStock);
               return (
-                <Link key={c.code} href={buy({ country: c.code })} className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-brand/40">
-                  <span className="code-badge">{c.code}</span>
-                  <h3 className="mt-3.5 font-semibold">{c.name}</h3>
-                  <p className="mt-1 text-[13px] text-slate-500">{cities.length ? cities.slice(0, 3).map((x) => x.name).join(", ") + (cities.length > 3 ? ` +${cities.length - 3}` : "") : "Ville au hasard"}</p>
+                <Link key={c.code} href={buy({ country: c.code })} className="rounded-xl border border-slate-200 bg-white p-4 transition hover:border-brand/40">
+                  <Flag code={c.code} size="lg" />
+                  <h3 className="mt-3 text-[15px] font-semibold">{c.name}</h3>
+                  <p className="mt-0.5 text-xs text-slate-500">{cities.length ? `${cities.length} ville${cities.length > 1 ? "s" : ""}` : "Ville au hasard"}</p>
                 </Link>
               );
             })}
+          </div>
+          <div className="mt-8 text-center">
+            <Link href="/pays" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">Voir les {cat.countries.length} pays <Icon name="arrow" size={16} /></Link>
           </div>
         </div>
       </section>
 
       <section id="tarifs" className="scroll-mt-16 py-24">
         <div className="mx-auto max-w-6xl px-5">
-          <h2 className="text-3xl font-bold tracking-tight md:text-4xl">Un seul produit. Trois durées.</h2>
-          <p className="mt-3 mb-10 text-slate-500">Prix par IP, en FCFA, sans frais cachés.</p>
-          <div className="grid gap-4 md:grid-cols-3">
-            {plans.map((p, i) => {
-              const best = i === 1;
+          <h2 className="text-center text-3xl font-bold tracking-tight md:text-4xl">Tarifs des proxies ISP</h2>
+          <p className="mt-3 mb-12 text-center text-slate-500">Prix par IP, en FCFA. Pas d&apos;abonnement, vous renouvelez quand vous voulez.</p>
+          <div className={`grid gap-4 sm:grid-cols-2 ${plans.length > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+            {plans.map((p) => {
+              const best = p.days === bestDays;
               const price = planPrice(prices, p.days);
               const months = p.days / 30;
-              const perMonth = Math.round(price / months);
-              const saving = month && p.days !== month.days ? Math.round((1 - perMonth / planPrice(prices, month.days)) * 100) : 0;
+              const perMonth = Math.round(price / Math.max(1, months));
+              const saving = month && months > 1 ? Math.round((1 - perMonth / planPrice(prices, month.days)) * 100) : 0;
               return (
-                <div key={p.id} className={`flex flex-col rounded-2xl p-7 ${best ? "border-2 border-brand shadow-[0_12px_32px_-16px_rgba(10,85,255,.35)]" : "border border-slate-200"}`}>
-                  <span className="h-[18px] text-xs font-semibold text-brand">{best ? "Le plus choisi" : ""}</span>
-                  <h3 className="mt-1.5 text-[15px] font-semibold text-slate-600">{durationLabel(p.days)}</h3>
-                  <div className="mt-2.5 text-[40px] font-bold tracking-tight">{formatFcfa(price)}</div>
-                  <div className="text-sm text-slate-500">{months > 1 ? `${formatFcfa(perMonth)} / mois${saving > 0 ? ` · −${saving} %` : ""}` : "pour démarrer"}</div>
-                  <ul className="my-6 grid flex-1 gap-2.5 text-sm text-slate-600">
-                    {[months > 1 ? `Même IP pendant ${durationLabel(p.days)}` : "IP fixe dédiée", "HTTP et SOCKS5, bande passante illimitée", "Remplacement gratuit sous 24 h"].map((t) => (
-                      <li key={t} className="flex gap-2.5"><Icon name="check" size={16} className="mt-0.5 shrink-0 text-brand" />{t}</li>
-                    ))}
-                  </ul>
-                  <Link href={buy({ days: String(p.days) })} className={best ? "btn-primary" : "btn-ghost"}>Choisir</Link>
+                <div key={p.id} className={`relative flex flex-col rounded-2xl bg-white p-6 ${best ? "border-2 border-brand shadow-[0_16px_36px_-18px_rgba(10,85,255,.4)]" : "border border-slate-200"}`}>
+                  {best && <span className="absolute -top-3 left-6 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white">Le plus choisi</span>}
+                  <h3 className="text-[15px] font-semibold text-slate-600">{durationLabel(p.days)}</h3>
+                  <div className="mt-3 text-[36px] leading-none font-bold tracking-tight">{formatFcfa(price)}</div>
+                  <p className="mt-2 min-h-10 text-sm leading-5 text-slate-500">{months > 1 ? `soit ${formatFcfa(perMonth)} par mois${saving > 0 ? `, économie de ${saving} %` : ""}` : "par IP"}</p>
+                  <p className="mt-3 flex-1 text-sm text-slate-600">{PLAN_NOTE[p.days] ?? ""}</p>
+                  <Link href={buy({ days: String(p.days) })} className={`mt-6 ${best ? "btn-primary" : "btn-ghost"}`}>Acheter</Link>
                 </div>
               );
             })}
           </div>
+
+          <div className="mt-6 grid gap-6 rounded-2xl border border-slate-200 p-6 md:grid-cols-[180px_1fr]">
+            <p className="font-semibold">Inclus dans chaque offre</p>
+            <ul className="grid gap-x-6 gap-y-3 text-sm text-slate-600 sm:grid-cols-2 lg:grid-cols-4">
+              {INCLUDED.map((t) => <li key={t} className="flex gap-2"><Icon name="check" size={16} className="mt-0.5 shrink-0 text-brand" />{t}</li>)}
+            </ul>
+          </div>
+
           <p className="mt-6 text-center text-sm text-slate-500">
-            {trial && <>Essai {durationLabel(trial.days)} : {formatFcfa(planPrice(prices, trial.days))} · </>}
-            Ville au choix +{formatFcfa(optionFee(prices.city, 30))} / mois · IP vierge 0 % Fraud Score +{formatFcfa(optionFee(prices.clean, 30))} / mois ·
-            {month && <> 3 IP : {formatFcfa(quote(3, month.days, {}, prices).total)} · 5 IP : {formatFcfa(quote(5, month.days, {}, prices).total)}</>}
+            En option : ville au choix +{formatFcfa(optionFee(prices.city, 30))} par mois, IP vierge 0 % Fraud Score +{formatFcfa(optionFee(prices.clean, 30))} par mois.
+            {month && <> Remise automatique : 3 IP pour {formatFcfa(quote(3, month.days, {}, prices).total)}, 5 IP pour {formatFcfa(quote(5, month.days, {}, prices).total)}.</>}
           </p>
+
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-3">
+            <span className="mr-2 text-sm text-slate-500">Paiement accepté</span>
+            {PAYMENTS.map(([n, color]) => (
+              <span key={n} className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />{n}
+              </span>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -151,21 +196,6 @@ export default async function Home() {
                 ))}
               </tbody>
             </table>
-          </div>
-        </div>
-      </section>
-
-      <section className="py-24">
-        <div className="mx-auto max-w-6xl px-5">
-          <h2 className="text-3xl font-bold tracking-tight md:text-4xl">Se connecte à vos outils</h2>
-          <p className="mt-3 mb-10 text-slate-500">Collez l&apos;IP au format ip:port:user:pass. C&apos;est tout.</p>
-          <div className="grid grid-cols-3 gap-3 md:grid-cols-6">
-            {TOOLS.map(([t, d]) => (
-              <div key={t} className="rounded-xl border border-slate-200 px-3 py-5 text-center">
-                <p className="text-sm font-semibold">{t}</p>
-                <p className="text-xs text-slate-500">{d}</p>
-              </div>
-            ))}
           </div>
         </div>
       </section>

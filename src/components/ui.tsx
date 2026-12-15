@@ -57,3 +57,13 @@ export function PageTitle({ title, sub, action }: { title: string; sub?: string;
     </div>
   );
 }
+
+/** Drapeau SVG (bibliothèque flag-icons). Codes non ISO (pays sans code connu) : globe neutre. */
+export function Flag({ code, size = "md", dim = false }: { code: string; size?: "sm" | "md" | "lg"; dim?: boolean }) {
+  const cc = code.slice(0, 2).toLowerCase();
+  const box = { sm: "h-3.5 w-5", md: "h-5 w-7", lg: "h-6 w-8" }[size];
+  if (!/^[a-z]{2}$/.test(cc) || code.length !== 2) {
+    return <span className={`inline-flex ${box} items-center justify-center rounded-[3px] bg-slate-100 text-slate-400`}><Icon name="globe" size={12} /></span>;
+  }
+  return <span aria-hidden className={`fi fi-${cc} ${box} shrink-0 rounded-[3px] !bg-cover shadow-[0_0_0_1px_rgba(15,23,42,.08)] ${dim ? "opacity-40 grayscale" : ""}`} />;
+}

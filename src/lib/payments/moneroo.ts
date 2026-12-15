@@ -1,7 +1,7 @@
 import { hmacSha256Hex, safeEqualHex } from "./hmac";
 import type { PaymentGateway } from "./types";
 
-// Docs : https://docs.moneroo.io — à revalider avant la mise en prod
+// Docs : https://docs.moneroo.io, à revalider avant la mise en prod
 // (champs exacts, liste des statuts, nom de l'en-tête de signature).
 const API = "https://api.moneroo.io/v1";
 

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { checkoutAction } from "@/app/actions";
 import type { Country, Plan } from "@/lib/catalog";
 import { MAX_QTY } from "@/lib/catalog";
+import { Flag } from "./ui";
 import { durationLabel, formatFcfa, optionFee, planPrice, quote, type Prices } from "@/lib/pricing";
 
 export type BuyInit = { country: string; city: string; quantity: number; days: number; clean: boolean };
@@ -41,9 +42,12 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="cfg-country">Pays</label>
-              <select id="cfg-country" className="input" value={c.code} onChange={(e) => { setCountry(e.target.value); setCity(""); }}>
+              <div className="relative">
+              <span className="pointer-events-none absolute top-1/2 left-3.5 flex -translate-y-1/2"><Flag code={c.code} size="sm" /></span>
+              <select id="cfg-country" className="input pl-11" value={c.code} onChange={(e) => { setCountry(e.target.value); setCity(""); }}>
                 {countries.map((x) => <option key={x.code} value={x.code} disabled={!x.inStock && !clean}>{x.name}{x.inStock ? "" : " (rupture)"}</option>)}
               </select>
+              </div>
             </div>
             <div>
               <label className="label" htmlFor="cfg-city">Ville</label>
@@ -64,7 +68,7 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
                 onChange={(e) => setQty(Math.min(MAX_QTY, Math.max(1, Math.round(+e.target.value) || 1)))} />
               <button type="button" aria-label="Plus" className="h-11 w-11 text-lg text-slate-600 hover:bg-slate-50" onClick={() => setQty(Math.min(MAX_QTY, qty + 1))}>+</button>
             </div>
-            <span className="text-[13px] text-slate-500">−11 % dès 3 IP · −17 % dès 5 IP</span>
+            <span className="text-[13px] text-slate-500">Remise de 11 % dès 3 IP, 17 % dès 5 IP</span>
           </div>
         </Step>
 
@@ -75,7 +79,7 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
               const saving = monthly && p.days > 30 ? Math.round((1 - price / (p.days / 30) / planPrice(prices, 30)) * 100) : 0;
               return (
                 <Choice key={p.id} active={days === p.days} onClick={() => setDays(p.days)} title={durationLabel(p.days)}
-                  sub={`${formatFcfa(price)}${saving > 0 ? ` · −${saving} %` : p.days < 30 ? " · essai" : ""}`} />
+                  sub={`${formatFcfa(price)}${saving > 0 ? ` · économie de ${saving} %` : p.days < 30 ? " · essai" : ""}`} />
               );
             })}
           </div>
@@ -94,7 +98,7 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
           </div>
           <div className="space-y-2 border-t border-slate-200 pt-4">
             <Line k="Sous-total" v={formatFcfa(q.subtotal)} />
-            {q.discount > 0 && <Line k="Remise volume" v={`− ${formatFcfa(q.discount)}`} accent />}
+            {q.discount > 0 && <Line k="Remise volume" v={`moins ${formatFcfa(q.discount)}`} accent />}
             {q.cityFee > 0 && <Line k="Option ville" v={`+ ${formatFcfa(q.cityFee)}`} />}
             {q.cleanFee > 0 && <Line k="Option IP vierge" v={`+ ${formatFcfa(q.cleanFee)}`} />}
           </div>

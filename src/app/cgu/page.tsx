@@ -1,6 +1,6 @@
 import { BRAND } from "@/lib/brand";
 
-export const metadata = { title: `CGU — ${BRAND}` };
+export const metadata = { title: `CGU | ${BRAND}` };
 
 export default function CGU() {
   return (

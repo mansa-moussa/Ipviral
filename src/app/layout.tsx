@@ -8,12 +8,13 @@ import { currentUser } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { maybeRunDailyJobs } from "@/lib/cron";
 import { isDemo } from "@/lib/env";
+import "flag-icons/css/flag-icons.min.css";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
-  title: `${BRAND} — Le proxy des créateurs de contenu`,
+  title: `${BRAND} | Le proxy des créateurs de contenu`,
   description: "IP fixes ISP en Allemagne, France, Royaume-Uni, États-Unis, Espagne et 40 autres pays pour vos comptes TikTok et YouTube. Payées en Mobile Money, livrées en 2 minutes.",
 };
 export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1 };

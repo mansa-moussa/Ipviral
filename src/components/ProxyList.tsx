@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { renewAction, replaceAction } from "@/app/actions";
 import { SubmitForm } from "./SubmitForm";
-import { Icon } from "./ui";
+import { Flag, Icon } from "./ui";
 
 export type ProxyRow = {
   id: string; code: string; country: string; ip: string; httpPort: number; socksPort: number;
@@ -74,7 +74,7 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
           <div key={p.id} className={`card space-y-4 ${p.status !== "ACTIVE" ? "opacity-60" : ""}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-3">
-                <span className="code-badge">{p.code.slice(0, 2)}</span>
+                <Flag code={p.code} />
                 <span className="font-semibold">{p.city ? `${p.city}, ` : ""}{p.country}</span>
                 {p.isVip && <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand">IP vierge</span>}
               </div>

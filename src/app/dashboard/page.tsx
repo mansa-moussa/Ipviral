@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { OrderStatus } from "@/components/OrderStatus";
-import { Icon, PageTitle } from "@/components/ui";
+import { Flag, Icon, PageTitle } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { countryName } from "@/lib/countries";
 import { db } from "@/lib/db";
@@ -43,7 +43,7 @@ export default async function Overview() {
               <li key={o.id} className="border-t border-slate-100">
                 <Link href={`/dashboard/orders/${o.id}`} className="flex items-center justify-between gap-3 px-6 py-4 text-sm hover:bg-slate-50">
                   <span className="flex items-center gap-3">
-                    <span className="code-badge">{o.countryCode.slice(0, 2)}</span>
+                    <Flag code={o.countryCode} />
                     {o.type === "RENEW" ? "Prolongation" : `${o.quantity} IP`} · {o.city ?? countryName(o.countryCode)} · {durationLabel(o.durationDays)}
                   </span>
                   <span className="flex shrink-0 items-center gap-4"><span className="hidden sm:inline">{formatFcfa(o.amountFcfa)}</span><OrderStatus o={o} /></span>

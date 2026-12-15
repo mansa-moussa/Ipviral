@@ -8,7 +8,7 @@ import { MAX_QTY, MIN_QTY } from "./catalog";
 export const DEFAULT_PLAN_PRICES: Record<number, number> = { 1: 1000, 30: 2000, 60: 3800, 90: 5500 };
 export const defaultPlanPrice = (days: number) => DEFAULT_PLAN_PRICES[days] ?? Math.max(500, Math.round((days / 30) * 2000 / 100) * 100);
 
-/** Remise volume sur le prix de base : −11 % dès 3 IP, −17 % dès 5 IP. */
+/** Remise volume sur le prix de base : 11 % dès 3 IP, 17 % dès 5 IP. */
 export const VOLUME_TIERS = [
   { minQty: 5, num: 5, den: 6 },
   { minQty: 3, num: 8, den: 9 },

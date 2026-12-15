@@ -1,6 +1,6 @@
 import { BRAND } from "@/lib/brand";
 
-export const metadata = { title: `Politique de remboursement — ${BRAND}` };
+export const metadata = { title: `Politique de remboursement | ${BRAND}` };
 
 export default function Refund() {
   return (

@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { Flag } from "@/components/ui";
 import { getCatalog } from "@/lib/catalog-server";
 import { BRAND } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `Pays et villes disponibles — ${BRAND}` };
+export const metadata = { title: `Pays et villes disponibles | ${BRAND}` };
 
 export default async function Countries() {
   const cat = await getCatalog();
@@ -22,7 +23,7 @@ export default async function Countries() {
             <div key={c.code} className={`rounded-2xl border border-slate-200 p-5 ${c.inStock ? "" : "bg-slate-50"}`}>
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className={`code-badge ${c.inStock ? "" : "bg-slate-300"}`}>{c.code.slice(0, 2)}</span>
+                  <Flag code={c.code} dim={!c.inStock} />
                   <h2 className="font-semibold">{c.name}</h2>
                 </div>
                 {c.inStock ? (

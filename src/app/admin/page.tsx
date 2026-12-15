@@ -78,7 +78,7 @@ export default async function Admin() {
           <p className="text-sm text-slate-600">IPRoyal ne remplace pas par l&apos;API : demandez une nouvelle IP à leur support, puis saisissez-la ici. Le client la reçoit par email.</p>
           {pendingReplacements.map((r) => (
             <div key={r.id} className="space-y-3 rounded-xl border border-slate-200 p-4">
-              <p className="text-sm"><b>{r.user.email}</b> · IP {r.oldIp} · commande fournisseur {r.proxy.externalOrderId} · motif : {r.reason || "—"} · {r.createdAt.toLocaleString("fr-FR")}</p>
+              <p className="text-sm"><b>{r.user.email}</b> · IP {r.oldIp} · commande fournisseur {r.proxy.externalOrderId} · motif : {r.reason || "aucun"} · {r.createdAt.toLocaleString("fr-FR")}</p>
               <ReplaceForm requestId={r.id} />
             </div>
           ))}
@@ -105,7 +105,7 @@ export default async function Admin() {
       )}
 
       <Section title="Prix de vente">
-        <p className="text-sm text-slate-600">Les durées sont celles d&apos;IPRoyal. Les remises volume (−11 % dès 3 IP, −17 % dès 5 IP) s&apos;appliquent automatiquement.</p>
+        <p className="text-sm text-slate-600">Les durées sont celles d&apos;IPRoyal. Les remises volume (11 % dès 3 IP, 17 % dès 5 IP) s&apos;appliquent automatiquement.</p>
         <PricesForm plans={cat.plans.map((p) => ({ days: p.days, label: durationLabel(p.days), price: planPrice(prices, p.days), usd: p.priceUsd }))} city={prices.city} clean={prices.clean} />
       </Section>
 
@@ -127,7 +127,7 @@ export default async function Admin() {
                 <td className={low ? "font-semibold text-amber-700" : ""}>{Number(a.balanceUsd).toFixed(2)} $</td>
                 <td>{Number(a.costPerIpMonthUsd).toFixed(2)} $</td>
                 <td>{a._count.proxies}</td>
-                <td>{a.isActive ? <span className="text-emerald-700">Actif</span> : <span className="text-red-700" title={a.disabledReason ?? ""}>Inactif{a.disabledReason && ` — ${a.disabledReason}`}</span>}</td>
+                <td>{a.isActive ? <span className="text-emerald-700">Actif</span> : <span className="text-red-700" title={a.disabledReason ?? ""}>Inactif{a.disabledReason && ` : ${a.disabledReason}`}</span>}</td>
                 <td className="text-xs text-slate-500">{a.lastSyncedAt?.toLocaleString("fr-FR") ?? "jamais"}</td>
                 <td>
                   <form action={adminUpdateAccountAction}>
@@ -150,7 +150,7 @@ export default async function Admin() {
       <Section title="Derniers remplacements">
         <Table head={["Date", "Client", "Ancienne IP", "Nouvelle IP", "Motif", "Statut"]}>
           {replacements.map((r) => (
-            <tr key={r.id}><td>{r.createdAt.toLocaleString("fr-FR")}</td><td>{r.user.email}</td><td>{r.oldIp}</td><td>{r.newIp ?? "—"}</td><td>{r.reason}</td><td title={r.error ?? ""}>{r.status}</td></tr>
+            <tr key={r.id}><td>{r.createdAt.toLocaleString("fr-FR")}</td><td>{r.user.email}</td><td>{r.oldIp}</td><td>{r.newIp ?? "en attente"}</td><td>{r.reason}</td><td title={r.error ?? ""}>{r.status}</td></tr>
           ))}
         </Table>
       </Section>
