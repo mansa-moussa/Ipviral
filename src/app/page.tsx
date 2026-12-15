@@ -7,7 +7,7 @@ import { getPrices } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
-const PAYMENTS: [string, string][] = [["Orange Money", "/payments/orange-money.png"], ["MTN MoMo", "/payments/mtn-momo.png"], ["Wave", "/payments/wave.png"], ["Moov Money", "#0067b1"], ["Airtel Money", "#e40000"], ["Visa", "#1a1f71"], ["Mastercard", "#eb001b"]];
+const PAYMENTS: [string, string][] = [["Orange Money", "/payments/orange-money.png"], ["MTN MoMo", "/payments/mtn-momo.png"], ["Wave", "/payments/wave.png"], ["Moov Money", "/payments/moov-money.png"], ["Airtel Money", "/payments/airtel-money.png"], ["Visa", "/payments/visa.svg"], ["Mastercard", "/payments/mastercard.svg"]];
 const INCLUDED = ["IP résidentielle ISP dédiée", "Ciblage par pays et par ville", "HTTP et SOCKS5", "Bande passante illimitée", "Sessions illimitées", "Livraison en 2 minutes", "Remplacement gratuit sous 24 h", "Support en français sur WhatsApp"];
 const PLAN_NOTE: Record<number, string> = { 1: "Pour tester une IP avant de vous engager", 30: "Pour lancer un compte TikTok ou YouTube", 60: "Pour faire grandir un compte sans changer d'IP", 90: "Pour vos comptes installés, au meilleur prix" };
 const TOOLS: [string, string][] = [["AdsPower", "PC"], ["Multilogin", "PC"], ["GoLogin", "PC"], ["Dolphin Anty", "PC"], ["Super Proxy", "iPhone"], ["Shadowrocket", "iPhone"]];
@@ -166,9 +166,7 @@ export default async function Home() {
             <span className="mr-2 text-sm text-slate-500">Paiement accepté</span>
             {PAYMENTS.map(([n, color]) => (
               <span key={n} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-semibold text-slate-700">
-                {color.startsWith("/")
-                  ? <img src={color} alt="" width={22} height={22} className="h-[22px] w-[22px] rounded-[5px]" />
-                  : <span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />}
+                <img src={color} alt="" width={22} height={22} className={`h-[22px] w-[22px] rounded-[5px] ${color.endsWith(".svg") ? "ring-1 ring-slate-200" : ""}`} />
                 {n}
               </span>
             ))}
