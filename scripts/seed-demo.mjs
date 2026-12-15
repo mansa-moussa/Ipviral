@@ -18,7 +18,7 @@ try {
   if ((await db.providerAccount.count()) === 0) {
     await db.providerAccount.createMany({
       data: [
-        { label: "IPRoyal-Demo", provider: "IPROYAL", apiKeyEnc: encrypt("mock:10:1.20"), balanceUsd: 10, costPerIpMonthUsd: 1.2, lowBalanceUsd: 3, priority: 1 },
+        { label: "IPRoyal-Demo", provider: "IPROYAL", apiKeyEnc: encrypt("mock:50:4"), balanceUsd: 50, costPerIpMonthUsd: 4, lowBalanceUsd: 3, priority: 1 },
         { label: "ProxyWing-Demo", provider: "PROXYWING", apiKeyEnc: encrypt("mock:200:1.38"), balanceUsd: 200, costPerIpMonthUsd: 1.38, lowBalanceUsd: 20, priority: 10 },
       ],
     });

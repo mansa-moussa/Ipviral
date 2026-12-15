@@ -7,12 +7,17 @@ import { alertAdmin } from "../email";
 import { iproyalClient } from "./iproyal";
 import { mockClient } from "./mock";
 import { proxywingClient } from "./proxywing";
-import { ProviderError, type ProviderClient, type ProvisionedProxy } from "./types";
+import { ProviderError, type BuyRequest, type ProviderClient, type ProvisionedProxy } from "./types";
 
 const D = (n: number) => new Prisma.Decimal(n.toFixed(2));
 
-export function clientFor(acc: ProviderAccount): ProviderClient {
+/** Paiements simulés : un faux paiement ne doit JAMAIS dépenser les crédits d'un vrai compte. */
+const fakePayments = () => (process.env.PAYMENT_PROVIDER ?? "mock") === "mock";
+
+export function clientFor(acc: ProviderAccount, purpose: "read" | "spend" = "read"): ProviderClient {
   const key = decrypt(acc.apiKeyEnc);
+  if (purpose === "spend" && fakePayments() && !key.startsWith("mock:"))
+    throw new ProviderError("OTHER", `${acc.label} : compte réel non utilisé tant que les paiements sont simulés (mode démo)`);
   if (key.startsWith("mock:")) {
     if (!mocksAllowed()) throw new Error(`Compte ${acc.label} : clé mock interdite en production`);
     return mockClient(key, acc.label);
@@ -45,27 +50,51 @@ async function autoDisable(acc: ProviderAccount, reason: string) {
   if (r.count) await alertAdmin(`Compte fournisseur désactivé : ${acc.label}`, `${reason}. Les nouvelles commandes basculent sur le compte suivant.\nLes renouvellements des IP de ce compte échoueront tant qu'il n'est pas rechargé.`);
 }
 
+/** Coût d'un achat : prix exact donné par le fournisseur si possible, sinon estimation du compte. */
+async function estimate(acc: ProviderAccount, client: ProviderClient, p: BuyRequest) {
+  try {
+    const q = await client.quoteUsd(p);
+    if (q && q > 0) return q;
+  } catch {
+    /* estimation ci-dessous */
+  }
+  return Math.round(Number(acc.costPerIpMonthUsd) * (Math.max(p.days, 15) / 30) * p.quantity * 100) / 100;
+}
+
+export type Purchase =
+  | { status: "ready"; proxies: ProvisionedProxy[]; costUsd: number; accountId: string; externalOrderId: string }
+  | { status: "pending"; costUsd: number; accountId: string; externalOrderId: string };
+
 /**
- * Achète une IP en parcourant les comptes actifs par priorité, avec bascule automatique.
- * Retourne aussi le compte utilisé, à enregistrer sur le proxy (providerAccountId).
+ * Achète `quantity` IP en une seule commande (moins cher chez IPRoyal dès 2 IP), en parcourant
+ * les comptes actifs par priorité, avec bascule automatique. Le compte utilisé est renvoyé :
+ * il faut l'enregistrer sur chaque IP pour pouvoir la prolonger plus tard.
  */
-export async function buyWithFailover(p: { countryCode: string; city?: string | null; months: number; idempotencyKey: string }) {
+export async function buyWithFailover(p: BuyRequest): Promise<Purchase> {
   const accounts = await db.providerAccount.findMany({ where: { isActive: true }, orderBy: [{ priority: "asc" }, { balanceUsd: "desc" }] });
   const tried: string[] = [];
   for (const acc of accounts) {
-    const est = Number(acc.costPerIpMonthUsd) * p.months;
+    let client: ProviderClient;
+    try {
+      client = clientFor(acc, "spend");
+    } catch (e) {
+      tried.push(e instanceof Error ? e.message : String(e));
+      continue;
+    }
+    const est = await estimate(acc, client, p);
     if (!(await reserve(acc.id, est, true))) {
-      tried.push(`${acc.label}: solde estimé insuffisant`);
+      tried.push(`${acc.label}: solde insuffisant (${Number(acc.balanceUsd).toFixed(2)} $ pour ${est.toFixed(2)} $)`);
       continue;
     }
     try {
-      const { proxy, costUsd } = await clientFor(acc).buyOne(p);
-      const cost = await settle(acc, est, costUsd);
-      return { proxy, costUsd: cost, accountId: acc.id };
+      const r = await client.buy(p);
+      const costUsd = await settle(acc, est, r.costUsd);
+      return { ...r, costUsd, accountId: acc.id };
     } catch (e) {
+      // Commande peut-être créée chez le fournisseur : on garde la réservation et on n'essaie pas ailleurs.
+      if (e instanceof ProviderError && e.kind === "UNCERTAIN") throw e;
       await refund(acc.id, est);
-      const msg = e instanceof Error ? e.message : String(e);
-      tried.push(msg);
+      tried.push(e instanceof Error ? e.message : String(e));
       if (e instanceof ProviderError && (e.kind === "INSUFFICIENT_BALANCE" || e.kind === "AUTH"))
         await autoDisable(acc, e.kind === "AUTH" ? "Clé API refusée" : "Solde insuffisant chez le fournisseur");
       // OUT_OF_STOCK / OTHER : on tente simplement le compte suivant.
@@ -74,24 +103,31 @@ export async function buyWithFailover(p: { countryCode: string; city?: string | 
   throw new Error(`Aucun compte fournisseur n'a pu livrer. ${tried.join(" | ") || "Aucun compte actif."}`);
 }
 
-/** Prolongation : TOUJOURS via le compte d'origine (sinon l'IP ne peut pas être conservée), même s'il est désactivé. */
-export async function extendOnAccount(accountId: string, externalOrderId: string, months: number) {
+/** Relit une commande passée dont les identifiants n'étaient pas encore prêts. */
+export async function pollOnAccount(accountId: string, externalOrderId: string, quantity: number) {
   const acc = await db.providerAccount.findUniqueOrThrow({ where: { id: accountId } });
-  const est = Number(acc.costPerIpMonthUsd) * months;
+  return clientFor(acc, "spend").poll(externalOrderId, quantity);
+}
+
+/** Prolongation : TOUJOURS via le compte d'origine (sinon l'IP ne peut pas être conservée), même s'il est désactivé. */
+export async function extendOnAccount(accountId: string, p: { externalOrderId: string; ipAddress: string; days: number; planId?: number | null }) {
+  const acc = await db.providerAccount.findUniqueOrThrow({ where: { id: accountId } });
+  const client = clientFor(acc, "spend");
+  const est = Math.round(Number(acc.costPerIpMonthUsd) * (Math.max(p.days, 15) / 30) * 100) / 100;
   if (!(await reserve(acc.id, est, false)))
     throw new Error(`Compte ${acc.label} : solde insuffisant pour prolonger (${est.toFixed(2)} $ requis). Rechargez ce compte puis relancez.`);
   try {
-    const r = await clientFor(acc).extend({ externalOrderId, months });
-    return { expiresAt: r.expiresAt, costUsd: await settle(acc, est, r.costUsd) };
+    const r = await client.extend(p);
+    return { expiresAt: r.expiresAt, externalOrderId: r.externalOrderId, costUsd: await settle(acc, est, r.costUsd) };
   } catch (e) {
-    await refund(acc.id, est);
+    if (!(e instanceof ProviderError && e.kind === "UNCERTAIN")) await refund(acc.id, est);
     throw e;
   }
 }
 
 export async function replaceOnAccount(accountId: string, externalOrderId: string): Promise<ProvisionedProxy> {
   const acc = await db.providerAccount.findUniqueOrThrow({ where: { id: accountId } });
-  return (await clientFor(acc).replace({ externalOrderId })).proxy;
+  return (await clientFor(acc, "spend").replace({ externalOrderId })).proxy;
 }
 
 /** Resynchronise le solde réel de chaque compte (CRON / bouton admin). Réactive les comptes coupés automatiquement puis rechargés. */

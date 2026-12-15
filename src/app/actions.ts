@@ -5,10 +5,10 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { endSession, hashPassword, requireAdmin, requireUser, startSession, verifyPassword } from "@/lib/auth";
-import { isCountry } from "@/lib/catalog";
+import { getCatalog } from "@/lib/catalog-server";
 import { db } from "@/lib/db";
-import { completeManualRenewal, deliverManualIp, fulfillOrder, replaceProxy, startCheckout } from "@/lib/orders";
-import { setSurcharges } from "@/lib/settings";
+import { completeManualRenewal, completeReplacement, deliverManualIp, fulfillOrder, replaceProxy, startCheckout } from "@/lib/orders";
+import { setPrices } from "@/lib/settings";
 import { encrypt } from "@/lib/crypto";
 import { isBootstrapAdmin } from "@/lib/env";
 import { syncBalances } from "@/lib/providers";
@@ -62,12 +62,11 @@ export async function logoutAction() {
 export async function checkoutAction(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser("/dashboard/buy");
   if (!rateLimit(`checkout:${user.id}`, 10, 10 * 60_000)) return { error: "Trop de commandes en peu de temps, patientez quelques minutes." };
-  const countryCode = String(fd.get("country"));
-  if (!isCountry(countryCode)) return { error: "Pays invalide" };
+  const countryCode = String(fd.get("country") ?? "");
   let url: string;
   try {
     url = await startCheckout({
-      user, type: "NEW", countryCode, quantity: Number(fd.get("quantity")), durationMonths: Number(fd.get("months")),
+      user, type: "NEW", countryCode, quantity: Number(fd.get("quantity")), durationDays: Number(fd.get("days")),
       city: String(fd.get("city") ?? "") || null, cleanIp: fd.get("clean") === "1",
     });
   } catch (e) {
@@ -82,7 +81,7 @@ export async function renewAction(_: FormState, fd: FormData): Promise<FormState
   if (!rateLimit(`checkout:${user.id}`, 10, 10 * 60_000)) return { error: "Trop de demandes, patientez quelques minutes." };
   let url: string;
   try {
-    url = await startCheckout({ user, type: "RENEW", countryCode: "", quantity: 1, durationMonths: Number(fd.get("months")), targetProxyId: String(fd.get("proxyId")) });
+    url = await startCheckout({ user, type: "RENEW", countryCode: "", quantity: 1, durationDays: Number(fd.get("days")), targetProxyId: String(fd.get("proxyId")) });
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Erreur" };
   }
@@ -92,13 +91,14 @@ export async function renewAction(_: FormState, fd: FormData): Promise<FormState
 export async function replaceAction(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
   if (!rateLimit(`replace:${user.id}`, 3, 60 * 60_000)) return { error: "Trop de demandes de remplacement." };
+  let r: "done" | "pending";
   try {
-    await replaceProxy(user.id, String(fd.get("proxyId")), String(fd.get("reason") ?? ""));
+    r = await replaceProxy(user.id, String(fd.get("proxyId")), String(fd.get("reason") ?? ""));
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Erreur" };
   }
   revalidatePath("/dashboard", "layout");
-  return { ok: "IP remplacée. Vos nouveaux identifiants sont affichés." };
+  return { ok: r === "done" ? "IP remplacée. Vos nouveaux identifiants sont affichés." : "Demande enregistrée. Votre nouvelle IP arrive sous 24 h, par email et ici." };
 }
 
 // ---------- Admin ----------
@@ -122,7 +122,7 @@ export async function adminSetProxyStatusAction(fd: FormData) {
 
 const vipSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
-  countryCode: z.string().refine(isCountry, "Pays invalide"),
+  countryCode: z.string().trim().min(2).max(5),
   ipAddress: z.string().trim().regex(/^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+$/, "IP invalide"),
   httpPort: z.coerce.number().int().min(1).max(65535),
   socksPort: z.coerce.number().int().min(1).max(65535),
@@ -195,13 +195,22 @@ export async function adminSyncBalancesAction() {
 
 // ---------- Options payantes & livraisons manuelles ----------
 
-export async function adminSetSurchargesAction(_: FormState, fd: FormData): Promise<FormState> {
+export async function adminSetPricesAction(_: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin();
   const city = Number(fd.get("city")), clean = Number(fd.get("clean"));
-  if (![city, clean].every((n) => Number.isInteger(n) && n >= 0 && n <= 100000)) return { error: "Montants invalides (entiers en FCFA)." };
-  await setSurcharges({ city, clean });
+  const plans: Record<number, number> = {};
+  for (const [k, v] of fd.entries()) if (k.startsWith("plan_")) plans[Number(k.slice(5))] = Number(v);
+  const all = [city, clean, ...Object.values(plans)];
+  if (!all.every((n) => Number.isInteger(n) && n >= 0 && n <= 1_000_000)) return { error: "Montants invalides (entiers en FCFA)." };
+  await setPrices({ plans, city, clean });
   revalidatePath("/", "layout");
-  return { ok: `Suppléments enregistrés : ville +${city} F, IP vierge +${clean} F (par IP et par mois).` };
+  return { ok: "Prix enregistrés. Le site les affiche immédiatement." };
+}
+
+export async function adminSyncCatalogAction(): Promise<void> {
+  await requireAdmin();
+  await getCatalog({ force: true }).catch((e) => console.error("[catalogue]", e));
+  revalidatePath("/", "layout");
 }
 
 const manualSchema = z.object({
@@ -232,4 +241,18 @@ export async function adminCompleteRenewalAction(fd: FormData) {
   await requireAdmin();
   await completeManualRenewal(String(fd.get("orderId")));
   revalidatePath("/admin");
+}
+
+export async function adminCompleteReplacementAction(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const parsed = manualSchema.omit({ orderId: true }).extend({ requestId: z.string().min(1) }).safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(" · ") };
+  const { requestId, ...creds } = parsed.data;
+  try {
+    await completeReplacement(requestId, creds);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Erreur" };
+  }
+  revalidatePath("/admin");
+  return { ok: `Nouvelle IP ${creds.ipAddress} livrée au client.` };
 }

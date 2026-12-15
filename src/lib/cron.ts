@@ -1,6 +1,6 @@
 import { appUrl } from "@/lib/env";
 import "server-only";
-import { country } from "./catalog";
+import { countryName } from "./countries";
 import { db } from "./db";
 import { alertAdmin, sendEmail } from "./email";
 import { retryFailedFulfillments } from "./orders";
@@ -15,11 +15,11 @@ export async function runDailyJobs(now = new Date()) {
     include: { user: true },
   });
   for (const p of soon) {
-    const c = country(p.countryCode);
+    const name = countryName(p.countryCode);
     await sendEmail({
       to: p.user.email,
-      subject: `Votre IP ${c?.name ?? p.countryCode} expire bientôt`,
-      html: `<p>Votre IP ${c?.name ?? ""} <b>${p.ipAddress}</b> expire le ${p.expiresAt.toLocaleDateString("fr-FR")}.</p><p>Renouvelez-la maintenant pour conserver la même adresse IP : <a href="${appUrl()}/dashboard">Prolonger cette IP</a>.</p>`,
+      subject: `Votre IP ${name} expire bientôt`,
+      html: `<p>Votre IP ${name} <b>${p.ipAddress}</b> expire le ${p.expiresAt.toLocaleDateString("fr-FR")}.</p><p>Renouvelez-la maintenant pour conserver la même adresse IP : <a href="${appUrl()}/dashboard">Prolonger cette IP</a>.</p>`,
     });
     await db.proxy.update({ where: { id: p.id }, data: { reminderSentAt: now } });
   }

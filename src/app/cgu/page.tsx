@@ -4,11 +4,11 @@ export const metadata = { title: `CGU — ${BRAND}` };
 
 export default function CGU() {
   return (
-    <article className="prose-invert mx-auto max-w-3xl space-y-4 px-4 py-10 text-sm leading-relaxed text-slate-300 [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-white">
-      <h1 className="text-3xl font-bold text-white">Conditions Générales d&apos;Utilisation</h1>
-      <p className="rounded-lg bg-amber-500/10 p-3 text-amber-200">Modèle à faire relire par un juriste avant la mise en ligne (raison sociale, siège, juridiction compétente, droit applicable).</p>
+    <article className="mx-auto max-w-3xl space-y-4 px-5 py-16 text-[15px] leading-relaxed text-slate-600 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-ink">
+      <h1 className="text-3xl font-bold tracking-tight text-ink">Conditions Générales d&apos;Utilisation</h1>
+      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Modèle à faire relire par un juriste avant la mise en ligne (raison sociale, siège, juridiction compétente, droit applicable).</p>
       <h2>1. Objet</h2>
-      <p>{BRAND} fournit l&apos;accès à des proxies ISP statiques dédiés (HTTP et SOCKS5), pour une durée de 1, 3 ou 6 mois, payables en FCFA.</p>
+      <p>{BRAND} fournit l&apos;accès à des proxies ISP statiques dédiés (HTTP et SOCKS5), pour la durée choisie à la commande (24 heures, 30, 60 ou 90 jours selon disponibilité), payables en FCFA.</p>
       <h2>2. Usages interdits</h2>
       <p>Il est strictement interdit d&apos;utiliser les proxies pour : toute activité illégale ; l&apos;envoi de spam ou de messages non sollicités ; le phishing ou l&apos;usurpation d&apos;identité ; la fraude bancaire, la fraude à la carte ou aux moyens de paiement ; le piratage, les attaques par déni de service ou l&apos;accès non autorisé à des systèmes ; la diffusion de contenus illicites.</p>
       <p><b>Tout manquement entraîne la coupure immédiate du service, sans préavis ni remboursement</b>, et peut donner lieu à un signalement aux autorités compétentes.</p>

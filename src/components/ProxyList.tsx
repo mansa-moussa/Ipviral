@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { renewAction, replaceAction } from "@/app/actions";
 import { SubmitForm } from "./SubmitForm";
+import { Icon } from "./ui";
 
 export type ProxyRow = {
-  id: string; flag: string; country: string; ip: string; httpPort: number; socksPort: number;
+  id: string; code: string; country: string; ip: string; httpPort: number; socksPort: number;
   username: string; password: string; expiresAt: string; status: "ACTIVE" | "EXPIRED" | "SUSPENDED";
   daysLeft: number; replaceable: boolean; replaceUntil: string | null; isVip: boolean; renewable: boolean;
-  city: string | null; manual: boolean; renewPrices: Record<1 | 3 | 6, string>;
+  city: string | null; manual: boolean; renewOptions: { days: number; label: string; price: string }[];
 };
 
 const FORMATS = {
@@ -30,6 +31,7 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
     if (format === "url") return `${proto}://${p.username}:${p.password}@${p.ip}:${port}`;
     return FORMATS[format].fmt!(p.ip, port, p.username, p.password);
   };
+  const active = proxies.filter((p) => p.status === "ACTIVE");
   const download = () => {
     const blob = new Blob([active.map(line).join("\n") + "\n"], { type: "text/plain" });
     const a = document.createElement("a");
@@ -43,25 +45,25 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
     setCopied(key);
     setTimeout(() => setCopied(null), 1500);
   };
-  const active = proxies.filter((p) => p.status === "ACTIVE");
+  const toggle = (id: string, kind: "renew" | "replace") => setOpen(open?.id === id && open.kind === kind ? null : { id, kind });
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-slate-700 p-1">
+        <div className="inline-flex rounded-[10px] border border-slate-200 bg-slate-50 p-1">
           {(["http", "socks5"] as const).map((p) => (
-            <button key={p} onClick={() => setProto(p)} className={`rounded-lg px-4 py-1.5 text-sm font-semibold ${proto === p ? "bg-emerald-500 text-slate-950" : "text-slate-300"}`}>
+            <button key={p} onClick={() => setProto(p)} className={`h-9 rounded-lg px-4 text-sm font-semibold ${proto === p ? "bg-white text-ink shadow-sm" : "text-slate-500"}`}>
               {p.toUpperCase()}
             </button>
           ))}
         </div>
-        <select value={format} onChange={(e) => setFormat(e.target.value as Format)} aria-label="Format" className="input w-auto py-2">
+        <select value={format} onChange={(e) => setFormat(e.target.value as Format)} aria-label="Format" className="input h-11 w-auto">
           {Object.entries(FORMATS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}
         </select>
         {active.length > 0 && (
           <div className="flex gap-2">
-            <button className="btn-ghost" onClick={() => copy("all", active.map(line).join("\n"))}>{copied === "all" ? "✓ Copié" : `Copier tout (${active.length})`}</button>
-            <button className="btn-ghost" onClick={download}>⬇ .txt</button>
+            <button className="btn-ghost btn-sm" onClick={() => copy("all", active.map(line).join("\n"))}><Icon name="copy" size={16} />{copied === "all" ? "Copié" : `Copier tout (${active.length})`}</button>
+            <button className="btn-ghost btn-sm" onClick={download}><Icon name="download" size={16} />.txt</button>
           </div>
         )}
       </div>
@@ -69,43 +71,45 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
       {proxies.map((p) => {
         const soon = p.status === "ACTIVE" && p.daysLeft <= 3;
         return (
-          <div key={p.id} className={`card space-y-3 ${p.status !== "ACTIVE" ? "opacity-60" : ""}`}>
+          <div key={p.id} className={`card space-y-4 ${p.status !== "ACTIVE" ? "opacity-60" : ""}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">{p.flag}</span>
+              <div className="flex items-center gap-3">
+                <span className="code-badge">{p.code.slice(0, 2)}</span>
                 <span className="font-semibold">{p.city ? `${p.city}, ` : ""}{p.country}</span>
-                {p.isVip && <span className="rounded bg-amber-500/20 px-2 text-xs text-amber-300">IP vierge</span>}
+                {p.isVip && <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand">IP vierge</span>}
               </div>
               <Status s={p.status} soon={soon} />
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl bg-slate-950 p-3">
-              <code className="flex-1 break-all text-sm text-emerald-300">{line(p)}</code>
-              <button className="btn-primary shrink-0 px-3 py-1.5" onClick={() => copy(p.id, line(p))}>{copied === p.id ? "✓" : "Copier"}</button>
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 pl-4">
+              <code className="flex-1 break-all font-mono text-sm">{line(p)}</code>
+              <button className="btn-primary btn-sm shrink-0" onClick={() => copy(p.id, line(p))}>{copied === p.id ? "Copié" : "Copier"}</button>
             </div>
 
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
               <Item k="IP" v={p.ip} /><Item k={`Port ${proto.toUpperCase()}`} v={String(proto === "http" ? p.httpPort : p.socksPort)} />
               <Item k="Utilisateur" v={p.username} /><Item k="Mot de passe" v={p.password} />
               <Item k="Expire le" v={new Date(p.expiresAt).toLocaleDateString("fr-FR")} />
               {p.status === "ACTIVE" && <Item k="Jours restants" v={String(Math.max(0, p.daysLeft))} />}
             </dl>
 
-            <div className="flex flex-wrap gap-2">
-              {p.renewable && <button className="btn-ghost" onClick={() => setOpen(open?.id === p.id && open.kind === "renew" ? null : { id: p.id, kind: "renew" })}>Prolonger cette IP</button>}
-              {p.replaceable && <button className="btn-ghost text-amber-300" onClick={() => setOpen(open?.id === p.id && open.kind === "replace" ? null : { id: p.id, kind: "replace" })}>Remplacer l&apos;IP (gratuit)</button>}
-            </div>
+            {(p.renewable || p.replaceable) && (
+              <div className="flex flex-wrap gap-2">
+                {p.renewable && <button className="btn-ghost btn-sm" onClick={() => toggle(p.id, "renew")}>Prolonger cette IP</button>}
+                {p.replaceable && <button className="btn-ghost btn-sm" onClick={() => toggle(p.id, "replace")}>Remplacer l&apos;IP (gratuit)</button>}
+              </div>
+            )}
 
             {open?.id === p.id && open.kind === "renew" && (
-              <SubmitForm action={renewAction} submit="Payer et prolonger" className="space-y-2 rounded-xl border border-slate-800 p-3">
+              <SubmitForm action={renewAction} submit="Payer et prolonger" className="space-y-3 rounded-xl border border-slate-200 p-4">
                 <input type="hidden" name="proxyId" value={p.id} />
-                <p className="text-sm text-slate-300">Conservez exactement l&apos;IP <b>{p.ip}</b>{(p.city || p.isVip) && " (options incluses)"} :</p>
-                {p.manual && <p className="text-xs text-amber-300">Prolongation confirmée par notre équipe sous 24h.</p>}
-                <div className="grid grid-cols-3 gap-2">
-                  {([1, 3, 6] as const).map((m) => (
-                    <label key={m} className="cursor-pointer rounded-xl border border-slate-700 p-2 text-center text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-500/10">
-                      <input type="radio" name="months" value={m} defaultChecked={m === 3} className="sr-only" />
-                      <b>{m} mois</b><br /><span className="text-xs text-slate-400">{p.renewPrices[m]}</span>
+                <p className="text-sm text-slate-600">Gardez exactement l&apos;IP <b className="text-ink">{p.ip}</b>{(p.city || p.isVip) && " (options incluses)"}.</p>
+                {p.manual && <p className="text-[13px] text-slate-500">Prolongation confirmée par notre équipe sous 24 h.</p>}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {p.renewOptions.map((o, i) => (
+                    <label key={o.days} className="cursor-pointer rounded-xl border border-slate-200 p-3 text-center text-sm has-[:checked]:border-brand has-[:checked]:bg-brand-50 has-[:checked]:ring-1 has-[:checked]:ring-brand">
+                      <input type="radio" name="days" value={o.days} defaultChecked={o.days === 30 || (i === 0 && !p.renewOptions.some((x) => x.days === 30))} className="sr-only" />
+                      <b>{o.label}</b><br /><span className="text-[13px] text-slate-500">{o.price}</span>
                     </label>
                   ))}
                 </div>
@@ -113,9 +117,9 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
             )}
 
             {open?.id === p.id && open.kind === "replace" && (
-              <SubmitForm action={replaceAction} submit="Remplacer maintenant" confirm="Votre IP actuelle sera définitivement remplacée. Continuer ?" className="space-y-2 rounded-xl border border-amber-500/30 p-3">
+              <SubmitForm action={replaceAction} submit="Demander le remplacement" confirm="Votre IP actuelle sera remplacée. Continuer ?" className="space-y-3 rounded-xl border border-slate-200 p-4">
                 <input type="hidden" name="proxyId" value={p.id} />
-                <p className="text-sm text-slate-300">1 remplacement gratuit, disponible jusqu&apos;au {p.replaceUntil && new Date(p.replaceUntil).toLocaleString("fr-FR")}.</p>
+                <p className="text-sm text-slate-600">1 remplacement gratuit, disponible jusqu&apos;au {p.replaceUntil && new Date(p.replaceUntil).toLocaleString("fr-FR")}.</p>
                 <input name="reason" className="input" placeholder="Plateforme où l'IP est bloquée (ex : TikTok)" maxLength={200} />
               </SubmitForm>
             )}
@@ -127,12 +131,14 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
 }
 
 function Item({ k, v }: { k: string; v: string }) {
-  return <div><dt className="text-slate-500">{k}</dt><dd className="break-all font-mono">{v}</dd></div>;
+  return <div><dt className="text-xs text-slate-500">{k}</dt><dd className="break-all font-mono text-[13px]">{v}</dd></div>;
 }
 
 function Status({ s, soon }: { s: ProxyRow["status"]; soon: boolean }) {
-  if (s === "EXPIRED") return <span className="rounded-full bg-slate-700 px-2.5 py-0.5 text-xs">Expiré</span>;
-  if (s === "SUSPENDED") return <span className="rounded-full bg-red-500/20 px-2.5 py-0.5 text-xs text-red-300">Suspendu</span>;
-  if (soon) return <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs text-amber-300">Expire bientôt</span>;
-  return <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs text-emerald-300">Actif</span>;
+  const [label, cls] =
+    s === "EXPIRED" ? ["Expirée", "bg-slate-100 text-slate-600"]
+    : s === "SUSPENDED" ? ["Suspendue", "bg-red-50 text-red-700"]
+    : soon ? ["Expire bientôt", "bg-amber-50 text-amber-800"]
+    : ["Active", "bg-emerald-50 text-emerald-700"];
+  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>{label}</span>;
 }

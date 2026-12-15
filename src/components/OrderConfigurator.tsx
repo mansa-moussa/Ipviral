@@ -2,89 +2,108 @@
 
 import { useActionState, useState } from "react";
 import { checkoutAction } from "@/app/actions";
-import { COUNTRIES, DURATIONS, MAX_QTY, type Duration } from "@/lib/catalog";
-import { formatFcfa, quote, type Surcharges } from "@/lib/pricing";
+import type { Country, Plan } from "@/lib/catalog";
+import { MAX_QTY } from "@/lib/catalog";
+import { durationLabel, formatFcfa, optionFee, planPrice, quote, type Prices } from "@/lib/pricing";
 
-type Init = { country: string; city: string; quantity: number; months: Duration; clean: boolean };
+export type BuyInit = { country: string; city: string; quantity: number; days: number; clean: boolean };
 
 /** Page d'achat : configuration à gauche, récapitulatif fixe à droite (en bas sur mobile). */
-export function OrderConfigurator({ surcharges, init }: { surcharges: Surcharges; init: Init }) {
+export function OrderConfigurator({ countries, plans, prices, init }: { countries: Country[]; plans: Plan[]; prices: Prices; init: BuyInit }) {
   const [state, action, pending] = useActionState(checkoutAction, undefined);
   const [countryCode, setCountry] = useState(init.country);
   const [city, setCity] = useState(init.city);
   const [qty, setQty] = useState(init.quantity);
-  const [months, setMonths] = useState<Duration>(init.months);
+  const [days, setDays] = useState(init.days);
   const [clean, setClean] = useState(init.clean);
-  const c = COUNTRIES.find((x) => x.code === countryCode)!;
-  const q = quote(qty, months, { city: !!city, clean }, surcharges);
+  const c = countries.find((x) => x.code === countryCode) ?? countries[0];
+  const q = quote(qty, days, { city: !!city, clean }, prices);
+  const monthly = plans.find((p) => p.days === 30);
+  const soldOut = !c.inStock && !clean;
 
   return (
-    <form action={action} className="grid gap-6 lg:grid-cols-[1fr_340px]">
-      <input type="hidden" name="country" value={countryCode} />
+    <form action={action} className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <input type="hidden" name="country" value={c.code} />
       <input type="hidden" name="city" value={city} />
       <input type="hidden" name="quantity" value={qty} />
-      <input type="hidden" name="months" value={months} />
+      <input type="hidden" name="days" value={days} />
       <input type="hidden" name="clean" value={clean ? "1" : ""} />
 
       <div className="space-y-4">
         <Step n={1} title="Type de proxy">
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Choice active={!clean} onClick={() => setClean(false)} title="ISP statique" sub="Livraison en 2 min · remplacement 24h" />
-            <Choice active={clean} onClick={() => setClean(true)} title="ISP vierge 💎 0 % Fraud Score" sub={`+${formatFcfa(surcharges.clean)} / IP / mois · livraison sous 24h`} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Choice active={!clean} onClick={() => setClean(false)} title="ISP statique" sub="Livraison en 2 minutes · remplacement 24 h" />
+            <Choice active={clean} onClick={() => setClean(true)} title="ISP vierge, 0 % Fraud Score" sub={`+${formatFcfa(optionFee(prices.clean, 30))} / IP / mois · livraison sous 24 h`} />
           </div>
         </Step>
 
         <Step n={2} title="Localisation">
-          <label className="label" htmlFor="cfg-country">Pays</label>
-          <select id="cfg-country" className="input" value={countryCode} onChange={(e) => { setCountry(e.target.value); setCity(""); }}>
-            {COUNTRIES.map((x) => <option key={x.code} value={x.code}>{x.flag} {x.name}</option>)}
-          </select>
-          <label className="label mt-3" htmlFor="cfg-city">Ville</label>
-          <select id="cfg-city" className="input" value={city} onChange={(e) => setCity(e.target.value)}>
-            <option value="">Au hasard (inclus)</option>
-            {c.cities.map((v) => <option key={v} value={v}>{v} (+{formatFcfa(surcharges.city)} / IP / mois)</option>)}
-          </select>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="cfg-country">Pays</label>
+              <select id="cfg-country" className="input" value={c.code} onChange={(e) => { setCountry(e.target.value); setCity(""); }}>
+                {countries.map((x) => <option key={x.code} value={x.code} disabled={!x.inStock && !clean}>{x.name}{x.inStock ? "" : " (rupture)"}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="cfg-city">Ville</label>
+              <select id="cfg-city" className="input" value={city} onChange={(e) => setCity(e.target.value)}>
+                <option value="">Au hasard (inclus)</option>
+                {c.cities.map((v) => <option key={v.name} value={v.name} disabled={!v.inStock && !clean}>{v.name}{v.inStock ? "" : " (rupture)"}</option>)}
+              </select>
+            </div>
+          </div>
+          <p className="mt-2.5 text-[13px] text-slate-500">Ville précise : +{formatFcfa(optionFee(prices.city, 30))} par IP et par mois. Stock en direct.</p>
         </Step>
 
         <Step n={3} title="Quantité">
-          <div className="flex items-center gap-3">
-            <button type="button" className="btn-ghost w-11" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
-            <input type="number" min={1} max={MAX_QTY} value={qty} aria-label="Quantité" className="input w-20 text-center"
-              onChange={(e) => setQty(Math.min(MAX_QTY, Math.max(1, Math.round(+e.target.value) || 1)))} />
-            <button type="button" className="btn-ghost w-11" onClick={() => setQty(Math.min(MAX_QTY, qty + 1))}>+</button>
-            <span className="text-xs text-slate-400">−11 % dès 3 IP · −17 % dès 5 IP</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="inline-flex items-center rounded-[10px] border border-slate-300">
+              <button type="button" aria-label="Moins" className="h-11 w-11 text-lg text-slate-600 hover:bg-slate-50" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
+              <input type="number" min={1} max={MAX_QTY} value={qty} aria-label="Quantité" className="h-11 w-14 border-x border-slate-300 text-center text-[15px] outline-none"
+                onChange={(e) => setQty(Math.min(MAX_QTY, Math.max(1, Math.round(+e.target.value) || 1)))} />
+              <button type="button" aria-label="Plus" className="h-11 w-11 text-lg text-slate-600 hover:bg-slate-50" onClick={() => setQty(Math.min(MAX_QTY, qty + 1))}>+</button>
+            </div>
+            <span className="text-[13px] text-slate-500">−11 % dès 3 IP · −17 % dès 5 IP</span>
           </div>
         </Step>
 
         <Step n={4} title="Durée">
-          <div className="grid grid-cols-3 gap-2">
-            {DURATIONS.map((d) => (
-              <Choice key={d} active={months === d} onClick={() => setMonths(d)} title={`${d} mois`}
-                sub={d === 1 ? "Standard" : d === 3 ? "−17 % · Populaire" : "−25 % · Pro"} />
-            ))}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {plans.map((p) => {
+              const price = planPrice(prices, p.days);
+              const saving = monthly && p.days > 30 ? Math.round((1 - price / (p.days / 30) / planPrice(prices, 30)) * 100) : 0;
+              return (
+                <Choice key={p.id} active={days === p.days} onClick={() => setDays(p.days)} title={durationLabel(p.days)}
+                  sub={`${formatFcfa(price)}${saving > 0 ? ` · −${saving} %` : p.days < 30 ? " · essai" : ""}`} />
+              );
+            })}
           </div>
         </Step>
       </div>
 
       <aside className="lg:sticky lg:top-24 lg:self-start">
-        <div className="card space-y-3">
-          <h2 className="font-semibold">Récapitulatif</h2>
-          <Line k="Produit" v={clean ? "ISP vierge" : "ISP statique"} />
-          <Line k="Localisation" v={`${c.flag} ${city || "Au hasard"}`} />
-          <Line k="Quantité" v={`${qty} IP`} />
-          <Line k="Durée" v={`${months} mois`} />
-          <Line k="Protocoles" v="HTTP & SOCKS5" />
-          <div className="space-y-1 border-t border-slate-800 pt-3 text-sm">
+        <div className="card space-y-4">
+          <h2 className="text-lg font-semibold">Récapitulatif</h2>
+          <div className="space-y-2">
+            <Line k="Produit" v={clean ? "ISP vierge" : "ISP statique"} />
+            <Line k="Localisation" v={`${city || "Ville au hasard"}, ${c.name}`} />
+            <Line k="Quantité" v={`${qty} IP`} />
+            <Line k="Durée" v={durationLabel(days)} />
+            <Line k="Protocoles" v="HTTP et SOCKS5" />
+          </div>
+          <div className="space-y-2 border-t border-slate-200 pt-4">
             <Line k="Sous-total" v={formatFcfa(q.subtotal)} />
-            {q.discount > 0 && <Line k="Remise volume" v={`− ${formatFcfa(q.discount)}`} green />}
+            {q.discount > 0 && <Line k="Remise volume" v={`− ${formatFcfa(q.discount)}`} accent />}
             {q.cityFee > 0 && <Line k="Option ville" v={`+ ${formatFcfa(q.cityFee)}`} />}
             {q.cleanFee > 0 && <Line k="Option IP vierge" v={`+ ${formatFcfa(q.cleanFee)}`} />}
           </div>
-          <div className="flex items-baseline justify-between border-t border-slate-800 pt-3">
-            <span className="text-slate-400">Total</span><span className="text-2xl font-bold">{formatFcfa(q.total)}</span>
+          <div className="flex items-baseline justify-between border-t border-slate-200 pt-4">
+            <span className="text-slate-500">Total</span>
+            <span className="text-[28px] font-bold tracking-tight">{formatFcfa(q.total)}</span>
           </div>
-          <button className="btn-primary w-full py-3" disabled={pending}>{pending ? "Redirection…" : `Payer ${formatFcfa(q.total)}`}</button>
-          {state?.error && <p className="rounded-lg bg-red-500/10 p-2 text-sm text-red-300">{state.error}</p>}
+          <button className="btn-primary w-full" disabled={pending || soldOut}>{soldOut ? "Pays en rupture" : pending ? "Redirection…" : `Payer ${formatFcfa(q.total)}`}</button>
+          {state?.error && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{state.error}</p>}
           <p className="text-center text-xs text-slate-500">Orange Money · MTN MoMo · Wave · Moov · Airtel · Carte</p>
         </div>
       </aside>
@@ -95,7 +114,9 @@ export function OrderConfigurator({ surcharges, init }: { surcharges: Surcharges
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
     <section className="card">
-      <h2 className="mb-3 flex items-center gap-2 font-semibold"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-xs text-slate-950">{n}</span>{title}</h2>
+      <h2 className="mb-4 flex items-center gap-3 font-semibold">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">{n}</span>{title}
+      </h2>
       {children}
     </section>
   );
@@ -104,13 +125,13 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 function Choice({ active, onClick, title, sub }: { active: boolean; onClick: () => void; title: string; sub: string }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={`rounded-xl border p-3 text-left ${active ? "border-emerald-500 bg-emerald-500/10" : "border-slate-700 hover:border-slate-500"}`}>
-      <span className="block text-sm font-semibold">{title}</span>
-      <span className="block text-xs text-slate-400">{sub}</span>
+      className={`rounded-xl border p-4 text-left transition ${active ? "border-brand bg-brand-50 ring-1 ring-brand" : "border-slate-200 hover:border-slate-300"}`}>
+      <span className="block text-[15px] font-semibold">{title}</span>
+      <span className="mt-0.5 block text-[13px] text-slate-500">{sub}</span>
     </button>
   );
 }
 
-function Line({ k, v, green }: { k: string; v: string; green?: boolean }) {
-  return <div className={`flex justify-between gap-3 text-sm ${green ? "text-emerald-400" : ""}`}><span className="text-slate-400">{k}</span><span className="text-right">{v}</span></div>;
+function Line({ k, v, accent }: { k: string; v: string; accent?: boolean }) {
+  return <div className="flex justify-between gap-3 text-sm"><span className="text-slate-500">{k}</span><span className={`text-right ${accent ? "font-medium text-brand" : ""}`}>{v}</span></div>;
 }

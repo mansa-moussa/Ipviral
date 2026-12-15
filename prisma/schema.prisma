@@ -33,7 +33,11 @@ model Order {
   city              String?           // null = ville au hasard
   cleanIp           Boolean           @default(false) // option « IP vierge 0 % Fraud Score » (livraison manuelle)
   quantity          Int
-  durationMonths    Int
+  durationDays      Int               // durée IPRoyal : 1 (24 h), 30, 60, 90…
+  providerLocationId Int?             // pays ou ville chez IPRoyal (catalogue synchronisé)
+  // Commande passée chez le fournisseur mais IP pas encore livrées : on la relit au lieu de racheter.
+  providerOrderRef  String?
+  providerAccountId String?
   amountFcfa        Int
   currency          String            @default("XOF") // XOF ou XAF (parité 1:1)
   paymentProvider   String            // MONEROO | CINETPAY | MOCK
@@ -68,6 +72,7 @@ enum PaymentStatus {
 enum FulfillmentStatus {
   NOT_STARTED
   MANUAL_PENDING // payée, à livrer à la main par l'admin (IP vierge / IP manuelle)
+  PROVIDER_PENDING // commandée chez IPRoyal, en attente des identifiants
   IN_PROGRESS
   DONE
   FAILED

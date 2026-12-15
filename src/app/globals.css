@@ -1,11 +1,27 @@
 @import "tailwindcss";
 
-:root { color-scheme: dark; }
-body { @apply bg-slate-950 text-slate-100 antialiased; }
+/* Charte IPviral : fond blanc, bleu du logo (IP) pour l'action, bleu nuit (VIRAL) pour le texte. */
+@theme {
+  --color-brand: #0a55ff;
+  --color-brand-600: #0844cc;
+  --color-brand-50: #eef3ff;
+  --color-ink: #0f172a;
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
 
-@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50; }
-@utility btn-primary { @apply btn bg-emerald-500 text-slate-950 hover:bg-emerald-400; }
-@utility btn-ghost { @apply btn border border-slate-700 hover:bg-slate-800; }
-@utility card { @apply rounded-2xl border border-slate-800 bg-slate-900/60 p-5; }
-@utility input { @apply w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm outline-none focus:border-emerald-500; }
-@utility label { @apply mb-1 block text-xs font-medium uppercase tracking-wide text-slate-400; }
+:root { color-scheme: light; }
+body { @apply bg-white text-ink antialiased; }
+
+@utility btn { @apply inline-flex h-11 items-center justify-center gap-2 rounded-[10px] px-5 text-[15px] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-brand text-white hover:bg-brand-600; }
+@utility btn-ghost { @apply btn border border-slate-200 bg-white text-ink hover:bg-slate-50; }
+@utility btn-sm { @apply h-9 px-3.5 text-sm; }
+@utility card { @apply rounded-2xl border border-slate-200 bg-white p-6; }
+@utility input { @apply h-11 w-full rounded-[10px] border border-slate-300 bg-white px-3.5 text-[15px] text-ink outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-4 focus:ring-brand/10; }
+@utility label { @apply mb-1.5 block text-sm font-medium text-slate-700; }
+@utility eyebrow { @apply inline-block rounded-full bg-brand-50 px-3 py-1.5 text-[13px] font-semibold text-brand; }
+@utility muted { @apply text-slate-500; }
+@utility code-badge { @apply inline-flex h-7 w-10 items-center justify-center rounded-md bg-ink text-xs font-bold tracking-wider text-white; }
+
+/* Tableaux sobres (admin, commandes) */
+@utility table-clean { @apply w-full text-left text-sm [&_td]:border-t [&_td]:border-slate-100 [&_td]:px-4 [&_td]:py-3 [&_th]:bg-slate-50 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_th]:font-semibold [&_th]:tracking-wide [&_th]:text-slate-500 [&_th]:uppercase; }

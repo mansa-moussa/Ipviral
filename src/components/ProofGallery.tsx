@@ -12,17 +12,19 @@ export async function ProofGallery() {
   if (files.length === 0) return null;
   const caption = (f: string) => f.replace(IMG, "").replace(/^\d+[-_ ]*/, "").replace(/[-_]+/g, " ");
   return (
-    <section id="resultats" className="scroll-mt-20 pb-16">
-      <h2 className="mb-1 text-2xl font-bold md:text-3xl">Résultats de nos clients</h2>
-      <p className="mb-6 text-sm text-slate-400">Captures réelles partagées par des créateurs IPviral.</p>
+    <section id="resultats" className="scroll-mt-20 border-t border-slate-200 py-24">
+      <div className="mx-auto max-w-6xl px-5">
+      <h2 className="text-3xl font-bold tracking-tight md:text-4xl">Les résultats des créateurs</h2>
+      <p className="mt-3 mb-10 text-slate-500">Captures réelles de statistiques TikTok et YouTube.</p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {files.map((f) => (
           <figure key={f} className="card overflow-hidden p-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/preuves/${encodeURIComponent(f)}`} alt={caption(f)} loading="lazy" className="w-full object-cover" />
-            <figcaption className="p-3 text-sm capitalize text-slate-300">{caption(f)}</figcaption>
+            <figcaption className="p-3 text-sm capitalize text-slate-500">{caption(f)}</figcaption>
           </figure>
         ))}
+      </div>
       </div>
     </section>
   );

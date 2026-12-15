@@ -78,7 +78,7 @@ Les emails sont affichés dans la console si `RESEND_API_KEY` est vide.
 ## À faire avant la production
 
 - [ ] **ProxyWing** : aligner `src/lib/providers/proxywing.ts` sur la doc revendeur (chemins, champs, idempotence, prolongation par IP).
-- [ ] **IPRoyal** : aligner `src/lib/providers/iproyal.ts` (URL, en-tête d'auth, `IPROYAL_PRODUCT_ID`, `IPROYAL_LOCATIONS`, `IPROYAL_PLANS`, remplacement d'IP).
+- [ ] **IPRoyal** : branché sur l'API revendeur réelle (catalogue synchronisé, commande, prolongation IP par IP). Pas de remplacement d'IP par API : il se fait à la main depuis l'admin. Faire un premier achat réel de 24 h pour valider.
 - [ ] **Moneroo** : revalider champs/statuts/en-tête de signature dans `src/lib/payments/moneroo.ts` ; configurer l'URL du webhook.
 - [ ] Google : créer l'identifiant OAuth (redirection `$APP_URL/api/auth/google/callback`) et renseigner `GOOGLE_CLIENT_ID/SECRET`.
 - [ ] Rate limiting distribué (Upstash) — l'actuel est en mémoire, par instance.

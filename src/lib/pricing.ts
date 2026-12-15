@@ -1,65 +1,53 @@
-import { Duration, isDuration, MAX_QTY, MIN_QTY } from "./catalog";
-
-/** Prix public d'UNE IP selon la durée (FCFA). */
-export const BASE_PRICE: Record<Duration, number> = { 1: 3000, 3: 7500, 6: 13500 };
+import { MAX_QTY, MIN_QTY } from "./catalog";
 
 /**
- * Remise volume, exprimée en fraction exacte pour retomber pile sur la grille :
- * 3 IP × 1 mois = 9 000 × 8/9 = 8 000 ; 5 IP × 1 mois = 15 000 × 5/6 = 12 500.
- * Appliquée aussi aux durées 3 et 6 mois (la grille ne le précisait pas).
+ * Nos prix (FCFA). Les durées viennent d'IPRoyal (24 h, 30, 60, 90 jours…) ; le prix de chaque
+ * durée se règle dans l'admin. Valeurs par défaut, sous les prix publics d'IPRoyal
+ * (4 $ / 30 j, 7,60 $ / 60 j, 10,80 $ / 90 j, 2 $ / 24 h au 15/12/2026).
  */
+export const DEFAULT_PLAN_PRICES: Record<number, number> = { 1: 1000, 30: 2000, 60: 3800, 90: 5500 };
+export const defaultPlanPrice = (days: number) => DEFAULT_PLAN_PRICES[days] ?? Math.max(500, Math.round((days / 30) * 2000 / 100) * 100);
+
+/** Remise volume sur le prix de base : −11 % dès 3 IP, −17 % dès 5 IP. */
 export const VOLUME_TIERS = [
   { minQty: 5, num: 5, den: 6 },
   { minQty: 3, num: 8, den: 9 },
 ] as const;
 
-/** Suppléments par IP et par mois (FCFA). Valeurs par défaut, modifiables dans l'admin. */
-export type Surcharges = { city: number; clean: number };
-export const DEFAULT_SURCHARGES: Surcharges = { city: 500, clean: 2000 };
+/** Prix d'une durée + suppléments par IP pour 30 jours (proratisés selon la durée). */
+export type Prices = { plans: Record<number, number>; city: number; clean: number };
+export const DEFAULT_PRICES: Prices = { plans: DEFAULT_PLAN_PRICES, city: 500, clean: 2000 };
 export type Options = { city?: boolean; clean?: boolean };
 
 export type Quote = {
   quantity: number;
-  durationMonths: Duration;
+  days: number;
   unitPrice: number;
   subtotal: number;
   discount: number;
-  total: number;
-  perIpPerMonth: number;
   cityFee: number;
   cleanFee: number;
+  total: number;
+  perIp: number;
 };
 
-const roundTo100 = (n: number) => Math.round(n / 100) * 100;
+const roundTo = (n: number, step: number) => Math.round(n / step) * step;
+export const planPrice = (p: Prices, days: number) => p.plans[days] ?? defaultPlanPrice(days);
+/** Supplément d'option pour une IP et une durée donnée (prorata des 30 jours, arrondi à 10 F). */
+export const optionFee = (per30: number, days: number) => roundTo((per30 * days) / 30, 10);
 
-/**
- * Prix total. La remise volume s'applique au prix de base ; les options (ville, IP vierge)
- * s'ajoutent ensuite, par IP et par mois, sans remise.
- */
-export function quote(quantity: number, durationMonths: number, opts: Options = {}, s: Surcharges = DEFAULT_SURCHARGES): Quote {
-  if (!Number.isInteger(quantity) || quantity < MIN_QTY || quantity > MAX_QTY)
-    throw new Error(`Quantité invalide (${MIN_QTY}-${MAX_QTY})`);
-  if (!isDuration(durationMonths)) throw new Error("Durée invalide (1, 3 ou 6 mois)");
-
-  const unitPrice = BASE_PRICE[durationMonths];
+export function quote(quantity: number, days: number, opts: Options = {}, p: Prices = DEFAULT_PRICES): Quote {
+  if (!Number.isInteger(quantity) || quantity < MIN_QTY || quantity > MAX_QTY) throw new Error(`Quantité invalide (${MIN_QTY}-${MAX_QTY})`);
+  if (!Number.isInteger(days) || days < 1 || days > 400) throw new Error("Durée invalide");
+  const unitPrice = planPrice(p, days);
   const subtotal = unitPrice * quantity;
   const tier = VOLUME_TIERS.find((t) => quantity >= t.minQty);
-  const base = tier ? roundTo100((subtotal * tier.num) / tier.den) : subtotal;
-  const cityFee = opts.city ? s.city * quantity * durationMonths : 0;
-  const cleanFee = opts.clean ? s.clean * quantity * durationMonths : 0;
+  const base = tier ? roundTo((subtotal * tier.num) / tier.den, 100) : subtotal;
+  const cityFee = opts.city ? optionFee(p.city, days) * quantity : 0;
+  const cleanFee = opts.clean ? optionFee(p.clean, days) * quantity : 0;
   const total = base + cityFee + cleanFee;
-  return {
-    quantity,
-    durationMonths,
-    unitPrice,
-    subtotal,
-    discount: subtotal - base,
-    total,
-    perIpPerMonth: Math.round(total / quantity / durationMonths),
-    cityFee,
-    cleanFee,
-  };
+  return { quantity, days, unitPrice, subtotal, discount: subtotal - base, cityFee, cleanFee, total, perIp: Math.round(total / quantity) };
 }
 
-export const formatFcfa = (n: number) =>
-  new Intl.NumberFormat("fr-FR").format(n).replace(/ | /g, " ") + " FCFA";
+export const formatFcfa = (n: number) => new Intl.NumberFormat("fr-FR").format(Math.round(n)).replace(/ | /g, " ") + " F";
+export const durationLabel = (days: number) => (days === 1 ? "24 heures" : days % 30 === 0 && days >= 30 ? `${days / 30} mois` : `${days} jours`);

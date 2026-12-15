@@ -4,10 +4,10 @@ export const metadata = { title: `Politique de remboursement — ${BRAND}` };
 
 export default function Refund() {
   return (
-    <article className="mx-auto max-w-3xl space-y-4 px-4 py-10 text-sm leading-relaxed text-slate-300 [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-white">
-      <h1 className="text-3xl font-bold text-white">Politique de remboursement</h1>
+    <article className="mx-auto max-w-3xl space-y-4 px-5 py-16 text-[15px] leading-relaxed text-slate-600 [&_h2]:mt-8 [&_h2]:text-lg [&_h2]:font-semibold [&_h2]:text-ink">
+      <h1 className="text-3xl font-bold tracking-tight text-ink">Politique de remboursement</h1>
       <h2>Garantie de remplacement 24h</h2>
-      <p>Si une IP est bloquée sur votre plateforme cible, vous pouvez la remplacer gratuitement depuis votre espace, en un clic, pendant les <b>24 heures</b> suivant l&apos;achat. Un remplacement automatique est inclus par IP.</p>
+      <p>Si une IP est bloquée sur votre plateforme cible, vous pouvez demander son remplacement gratuit depuis votre espace, pendant les <b>24 heures</b> suivant l&apos;achat. Un remplacement est inclus par IP ; la nouvelle IP est livrée sous 24 heures.</p>
       <h2>Localisation</h2>
       <p>Si la géolocalisation de l&apos;IP livrée ne correspond pas au pays ou à la ville commandés, contactez le support avec une capture d&apos;un service de géolocalisation : l&apos;IP est remplacée gratuitement.</p>
       <h2>Remboursement</h2>

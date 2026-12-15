@@ -14,8 +14,8 @@ export function SubmitForm({ action, children, submit, className, confirm: confi
     <form action={run} className={className} onSubmit={(e) => { if (confirmMsg && !window.confirm(confirmMsg)) e.preventDefault(); }}>
       {children}
       <button className="btn-primary w-full" disabled={pending}>{pending ? "Veuillez patienter…" : submit}</button>
-      {state?.error && <p className="mt-2 rounded-lg bg-red-500/10 p-2 text-sm text-red-300">{state.error}</p>}
-      {state?.ok && <p className="mt-2 rounded-lg bg-emerald-500/10 p-2 text-sm text-emerald-300">{state.ok}</p>}
+      {state?.error && <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{state.error}</p>}
+      {state?.ok && <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{state.ok}</p>}
     </form>
   );
 }

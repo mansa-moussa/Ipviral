@@ -1,43 +1,53 @@
 import { randomBytes, randomInt } from "crypto";
-import { ProviderError, type ProviderClient } from "./types";
+import { ProviderError, type ProviderClient, type ProvisionedProxy } from "./types";
 
-// Fournisseur simulé, uniquement hors production. Clé API au format "mock:<solde_initial_usd>[:<cout_ip_mois>]".
+// Fournisseur simulé (démo et tests). Clé API au format "mock:<solde_initial_usd>[:<cout_ip_30j>]".
 // Le solde est tenu en mémoire par clé pour pouvoir tester la bascule entre comptes.
 type S = { balance: number; exp: Map<string, Date> };
 const state = ((globalThis as unknown as { __mockProv?: Map<string, S> }).__mockProv ??= new Map());
-const addMonths = (d: Date, m: number) => { const r = new Date(d); r.setMonth(r.getMonth() + m); return r; };
+const addDays = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
 const ip = () => `${randomInt(23, 220)}.${randomInt(0, 255)}.${randomInt(0, 255)}.${randomInt(2, 254)}`;
 const rnd = (n: number) => randomBytes(n).toString("hex");
-const creds = () => ({ ipAddress: ip(), httpPort: 8000 + randomInt(0, 999), socksPort: 9000 + randomInt(0, 999), username: `u${rnd(4)}`, password: rnd(8) });
 
 export function mockClient(apiKey: string, label: string): ProviderClient {
-  const [, initial = "50", unit = "1.38"] = apiKey.split(":");
+  const [, initial = "50", unit = "4"] = apiKey.split(":");
   if (!state.has(apiKey)) state.set(apiKey, { balance: Number(initial), exp: new Map() });
   const s = state.get(apiKey)!;
-  const charge = (months: number) => {
+  const price = (days: number, qty: number) => Math.round(Number(unit) * Math.max(days, 15) / 30 * qty * (qty >= 2 ? 0.75 : 1) * 100) / 100;
+  const charge = (cost: number) => {
     if (process.env.MOCK_PROVIDER_FAIL === "1") throw new ProviderError("OTHER", `${label}: fournisseur indisponible (mock)`);
-    const cost = Number(unit) * months;
     if (s.balance < cost) throw new ProviderError("INSUFFICIENT_BALANCE", `${label}: solde insuffisant (mock)`);
     s.balance = Math.round((s.balance - cost) * 100) / 100;
     return cost;
   };
+  const one = (orderId: string, expiresAt: Date): ProvisionedProxy => ({
+    externalOrderId: orderId, ipAddress: ip(), httpPort: 12323, socksPort: 12324, username: `u${rnd(4)}`, password: rnd(8), expiresAt,
+  });
   return {
-    async buyOne({ months, idempotencyKey }) {
-      const costUsd = charge(months);
-      const id = `${label}_${idempotencyKey}`;
-      const expiresAt = addMonths(new Date(), months);
-      s.exp.set(id, expiresAt);
-      return { costUsd, proxy: { externalOrderId: id, ...creds(), expiresAt } };
+    async quoteUsd({ days, quantity }) {
+      return price(days, quantity);
     },
-    async extend({ externalOrderId, months }) {
-      const costUsd = charge(months);
-      const base = s.exp.get(externalOrderId) ?? new Date();
-      const expiresAt = addMonths(base > new Date() ? base : new Date(), months);
-      s.exp.set(externalOrderId, expiresAt);
-      return { expiresAt, costUsd };
+    async buy({ days, quantity, idempotencyKey }) {
+      const costUsd = charge(price(days, quantity));
+      const id = `${label}_${idempotencyKey}`;
+      const expiresAt = addDays(new Date(), days);
+      const proxies = Array.from({ length: quantity }, () => one(id, expiresAt));
+      for (const p of proxies) s.exp.set(`${id}/${p.ipAddress}`, expiresAt);
+      return { status: "ready", proxies, costUsd, externalOrderId: id };
+    },
+    async poll(externalOrderId) {
+      return { status: "pending", costUsd: 0, externalOrderId };
+    },
+    async extend({ externalOrderId, ipAddress, days }) {
+      const costUsd = charge(price(days, 1));
+      const k = `${externalOrderId}/${ipAddress}`;
+      const base = s.exp.get(k) ?? new Date();
+      const expiresAt = addDays(base > new Date() ? base : new Date(), days);
+      s.exp.set(k, expiresAt);
+      return { expiresAt, costUsd, externalOrderId };
     },
     async replace({ externalOrderId }) {
-      return { proxy: { externalOrderId, ...creds(), expiresAt: s.exp.get(externalOrderId) ?? addMonths(new Date(), 1) } };
+      return { proxy: one(externalOrderId, addDays(new Date(), 30)) };
     },
     async balanceUsd() {
       return s.balance;

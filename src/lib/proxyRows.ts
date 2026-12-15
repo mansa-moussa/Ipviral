@@ -1,16 +1,16 @@
 import "server-only";
 import type { Proxy } from "@prisma/client";
 import type { ProxyRow } from "@/components/ProxyList";
-import { country } from "./catalog";
+import type { Plan } from "./catalog";
+import { countryName } from "./countries";
 import { canReplace, REPLACE_WINDOW_MS } from "./orders";
-import { formatFcfa, quote, type Surcharges } from "./pricing";
+import { durationLabel, formatFcfa, quote, type Prices } from "./pricing";
 
-export function toProxyRows(proxies: Proxy[], surcharges: Surcharges, now = new Date()): ProxyRow[] {
+export function toProxyRows(proxies: Proxy[], prices: Prices, plans: Plan[], now = new Date()): ProxyRow[] {
   return proxies.map((p) => {
-    const c = country(p.countryCode);
     const replaceable = canReplace(p, now);
     return {
-      id: p.id, flag: c?.flag ?? "🌐", country: c?.name ?? p.countryCode, ip: p.ipAddress, httpPort: p.httpPort, socksPort: p.socksPort,
+      id: p.id, code: p.countryCode, country: countryName(p.countryCode), ip: p.ipAddress, httpPort: p.httpPort, socksPort: p.socksPort,
       username: p.username, password: p.password, expiresAt: p.expiresAt.toISOString(), status: p.status, isVip: p.isVip,
       daysLeft: Math.ceil((p.expiresAt.getTime() - now.getTime()) / 86400000),
       replaceable,
@@ -18,7 +18,7 @@ export function toProxyRows(proxies: Proxy[], surcharges: Surcharges, now = new 
       renewable: p.status !== "SUSPENDED",
       city: p.city,
       manual: p.source === "MANUAL",
-      renewPrices: Object.fromEntries(([1, 3, 6] as const).map((m) => [m, formatFcfa(quote(1, m, { city: !!p.city, clean: p.isVip }, surcharges).total)])) as ProxyRow["renewPrices"],
+      renewOptions: plans.map((pl) => ({ days: pl.days, label: durationLabel(pl.days), price: formatFcfa(quote(1, pl.days, { city: !!p.city, clean: p.isVip }, prices).total) })),
     };
   });
 }

@@ -14,7 +14,7 @@ export function AccountForm() {
         <select id="acc-provider" name="provider" className="input"><option value="IPROYAL">IPRoyal</option><option value="PROXYWING">ProxyWing</option></select>
       </div>
       {f("apiKey", "Clé API", "password")}
-      {f("costPerIpMonthUsd", "Coût 1 IP / mois ($)", "number", "1.38", "0.01")}
+      {f("costPerIpMonthUsd", "Coût 1 IP / 30 jours ($)", "number", "4", "0.01")}
       {f("balanceUsd", "Solde initial estimé ($)", "number", "50", "0.01")}
       {f("lowBalanceUsd", "Seuil d'alerte ($)", "number", "5", "0.01")}
       {f("priority", "Priorité (petit = 1er)", "number", "10")}

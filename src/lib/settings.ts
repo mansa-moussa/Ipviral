@@ -1,22 +1,31 @@
 import "server-only";
 import { db } from "./db";
-import { DEFAULT_SURCHARGES, type Surcharges } from "./pricing";
+import { DEFAULT_PRICES, type Prices } from "./pricing";
 
-const KEYS = { city: "price.citySurchargeFcfa", clean: "price.cleanSurchargeFcfa" } as const;
+const CITY = "price.citySurchargeFcfa";
+const CLEAN = "price.cleanSurchargeFcfa";
+const PLAN = "price.plan.";
 
-/** Suppléments ville / IP vierge, modifiables dans l'admin (sinon valeurs par défaut). */
-export async function getSurcharges(): Promise<Surcharges> {
-  const rows = await db.setting.findMany({ where: { key: { in: Object.values(KEYS) } } });
-  const get = (k: string, d: number) => {
-    const v = Number(rows.find((r) => r.key === k)?.value);
-    return Number.isInteger(v) && v >= 0 ? v : d;
+/** Nos prix, modifiables dans l'admin (sinon valeurs par défaut). */
+export async function getPrices(): Promise<Prices> {
+  const rows = await db.setting.findMany({ where: { key: { startsWith: "price." } } });
+  const num = (v: string | undefined, d: number) => {
+    const n = Number(v);
+    return v !== undefined && Number.isInteger(n) && n >= 0 ? n : d;
   };
-  return { city: get(KEYS.city, DEFAULT_SURCHARGES.city), clean: get(KEYS.clean, DEFAULT_SURCHARGES.clean) };
+  const plans = { ...DEFAULT_PRICES.plans };
+  for (const r of rows) if (r.key.startsWith(PLAN)) plans[Number(r.key.slice(PLAN.length))] = num(r.value, 0);
+  return {
+    plans,
+    city: num(rows.find((r) => r.key === CITY)?.value, DEFAULT_PRICES.city),
+    clean: num(rows.find((r) => r.key === CLEAN)?.value, DEFAULT_PRICES.clean),
+  };
 }
 
-export async function setSurcharges(s: Surcharges) {
-  for (const [k, key] of Object.entries(KEYS)) {
-    const value = String(s[k as keyof Surcharges]);
+export async function setPrices(p: { plans: Record<number, number>; city: number; clean: number }) {
+  const entries: [string, number][] = [[CITY, p.city], [CLEAN, p.clean], ...Object.entries(p.plans).map(([d, v]) => [`${PLAN}${d}`, v] as [string, number])];
+  for (const [key, v] of entries) {
+    const value = String(v);
     await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
   }
 }
