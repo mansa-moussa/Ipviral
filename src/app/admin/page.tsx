@@ -1,7 +1,9 @@
 import { adminCompleteRenewalAction, adminRetryAction, adminSetProxyStatusAction, adminSyncBalancesAction, adminSyncCatalogAction, adminUpdateAccountAction } from "@/app/actions";
 import { AccountForm } from "@/components/AccountForm";
 import { DeliverForm, PricesForm, ReplaceForm } from "@/components/AdminForms";
-import { Icon } from "@/components/ui";
+import { AppShell } from "@/components/AppShell";
+import { OrderStatus } from "@/components/OrderStatus";
+import { Flag, Icon, PageTitle } from "@/components/ui";
 import { VipForm } from "@/components/VipForm";
 import { requireAdmin } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog-server";
@@ -10,11 +12,30 @@ import { db } from "@/lib/db";
 import { durationLabel, formatFcfa, planPrice } from "@/lib/pricing";
 import { getPrices } from "@/lib/settings";
 
+const ADMIN_NAV = [
+  { href: "#apercu", label: "Vue d'ensemble", icon: "grid" },
+  { href: "#catalogue", label: "Catalogue IPRoyal", icon: "globe" },
+  { href: "#a-traiter", label: "À traiter", icon: "alert" },
+  { href: "#prix", label: "Prix de vente", icon: "plus" },
+  { href: "#fournisseurs", label: "Comptes fournisseurs", icon: "refresh" },
+  { href: "#vip", label: "Attribution VIP", icon: "shield" },
+  { href: "#ip", label: "IP des clients", icon: "server" },
+  { href: "#commandes", label: "Commandes", icon: "list" },
+] as const satisfies { href: string; label: string; icon: string }[];
+
+const TONE = { ok: "bg-emerald-50 text-emerald-700", warn: "bg-amber-50 text-amber-800", bad: "bg-red-50 text-red-700", off: "bg-slate-100 text-slate-600", info: "bg-brand-50 text-brand" };
+function Pill({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) {
+  return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${TONE[tone]}`}>{children}</span>;
+}
+const PROXY_STATUS = { ACTIVE: ["Active", "ok"], SUSPENDED: ["Suspendue", "warn"], EXPIRED: ["Expirée", "off"] } as const;
+const REPLACE_STATUS: Record<string, [string, keyof typeof TONE]> = { DONE: ["Fait", "ok"], PENDING: ["En attente", "warn"], FAILED: ["Échec", "bad"] };
+const where = (city: string | null, code: string) => <span className="inline-flex items-center gap-2"><Flag code={code} size="sm" />{city ? `${city}, ` : ""}{countryName(code)}</span>;
+
 export const dynamic = "force-dynamic";
 const GATEWAY_FEE = 0.035;
 
 export default async function Admin() {
-  await requireAdmin();
+  const me = await requireAdmin();
   const since30 = new Date(Date.now() - 30 * 86400000);
 
   const [all, month, failed, pendingReplacements, replacements, proxies, orders, accounts, manual, prices, cat] = await Promise.all([
@@ -40,29 +61,34 @@ export default async function Admin() {
   const inStock = cat.countries.filter((c) => c.inStock).length;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-5 py-10">
-      <h1 className="text-2xl font-bold tracking-tight">Back-office</h1>
+    <AppShell email={me.email} nav={ADMIN_NAV} title="Administration">
+    <div className="space-y-8">
+      <PageTitle title="Back-office" sub="Ventes, livraisons, comptes fournisseurs et prix." />
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section id="apercu" className="scroll-mt-24 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi k="Encaissé" v={formatFcfa(revenue)} s={`${all._count} commandes · 30 j : ${formatFcfa(month._sum.amountFcfa ?? 0)}`} />
         <Kpi k="Net après frais de paiement" v={formatFcfa(revenue - fees)} s={`~${(GATEWAY_FEE * 100).toFixed(1)} % de frais estimés`} />
         <Kpi k="Crédits fournisseur utilisés" v={`${credits.toFixed(2)} $`} s="Pris sur les comptes du pool" />
         <Kpi k="Crédits restants" v={`${poolBalance.toFixed(2)} $`} s={`${active.length}/${accounts.length} comptes actifs · ≈ ${poolCapacity} IP de 30 j`} warn={active.length === 0 || poolCapacity < 5} />
       </section>
 
-      <Section title="Catalogue IPRoyal" action={<form action={adminSyncCatalogAction}><button className="btn-ghost btn-sm"><Icon name="refresh" size={16} />Synchroniser maintenant</button></form>}>
+      <Section id="catalogue" title="Catalogue IPRoyal" action={<form action={adminSyncCatalogAction}><button className="btn-ghost btn-sm"><Icon name="refresh" size={16} />Synchroniser maintenant</button></form>}>
         <p className="text-sm text-slate-600">
           {cat.source === "live" ? `Lu chez IPRoyal le ${new Date(cat.fetchedAt).toLocaleString("fr-FR")}, relu automatiquement toutes les 5 minutes.` : "Instantané du 15/12/2026 : ajoutez un compte IPRoyal réel au pool pour la synchronisation en direct."}
           {" "}{inStock} pays en stock sur {cat.countries.length} · durées : {cat.plans.map((p) => `${durationLabel(p.days)} (${p.priceUsd} $)`).join(", ")}.
         </p>
       </Section>
 
+      <div id="a-traiter" className="scroll-mt-24 space-y-8">
+        {failed.length + pendingReplacements.length + manual.length === 0 && (
+          <Section title="À traiter"><p className="flex items-center gap-2 text-sm text-slate-600"><Icon name="check" size={16} className="text-emerald-600" />Rien à traiter : toutes les commandes payées sont livrées.</p></Section>
+        )}
       {failed.length > 0 && (
         <Section title={`Payées mais non livrées (${failed.length})`} tone="error">
           <Table head={["Client", "Commande", "Montant", "Essais", "État", ""]}>
             {failed.map((o) => (
               <tr key={o.id}>
-                <td>{o.user.email}</td><td>{o.type} · {o.quantity}× {o.countryCode} · {durationLabel(o.durationDays)}</td><td>{formatFcfa(o.amountFcfa)}</td>
+                <td>{o.user.email}</td><td>{o.type === "RENEW" ? "Prolongation" : "Achat"} · {o.quantity} × {where(o.city, o.countryCode)} · {durationLabel(o.durationDays)}</td><td>{formatFcfa(o.amountFcfa)}</td>
                 <td>{o.fulfillmentTries}</td>
                 <td className="max-w-xs truncate text-red-700" title={o.fulfillmentError ?? ""}>{o.fulfillment === "PROVIDER_PENDING" ? `En attente chez le fournisseur (${o.providerOrderRef})` : o.fulfillmentError ?? o.fulfillment}</td>
                 <td><form action={adminRetryAction}><input type="hidden" name="orderId" value={o.id} /><button className="btn-ghost btn-sm">Relancer</button></form></td>
@@ -103,15 +129,16 @@ export default async function Admin() {
           ))}
         </Section>
       )}
+      </div>
 
-      <Section title="Prix de vente">
+      <Section id="prix" title="Prix de vente">
         <p className="text-sm text-slate-600">Les durées sont celles d&apos;IPRoyal. Les remises volume (11 % dès 3 IP, 17 % dès 5 IP) s&apos;appliquent automatiquement.</p>
         <PricesForm plans={cat.plans.map((p) => ({ days: p.days, label: durationLabel(p.days), price: planPrice(prices, p.days), usd: p.priceUsd }))} city={prices.city} clean={prices.clean} />
       </Section>
 
-      <Section title="Pool de comptes fournisseurs" action={<form action={adminSyncBalancesAction}><button className="btn-ghost btn-sm"><Icon name="refresh" size={16} />Synchroniser les soldes</button></form>}>
+      <Section id="fournisseurs" title="Comptes fournisseurs" action={<form action={adminSyncBalancesAction}><button className="btn-ghost btn-sm"><Icon name="refresh" size={16} />Synchroniser les soldes</button></form>}>
         <p className="text-sm text-slate-600">Nouvelles commandes : comptes actifs par priorité croissante, bascule automatique si le solde ne suffit pas. Prolongations : toujours le compte d&apos;origine de l&apos;IP, même désactivé.</p>
-        <Table head={["Priorité", "Compte", "Solde", "Coût IP / 30 j", "IP actives", "Statut", "Synchro", ""]}>
+        <Table head={["Priorité", "Compte", "Solde", "Crédits par IP / 30 j", "IP actives", "Statut", "Synchro", ""]}>
           {accounts.map((a) => {
             const low = Number(a.balanceUsd) < Number(a.lowBalanceUsd);
             return (
@@ -127,7 +154,7 @@ export default async function Admin() {
                 <td className={low ? "font-semibold text-amber-700" : ""}>{Number(a.balanceUsd).toFixed(2)} $</td>
                 <td>{Number(a.costPerIpMonthUsd).toFixed(2)} $</td>
                 <td>{a._count.proxies}</td>
-                <td>{a.isActive ? <span className="text-emerald-700">Actif</span> : <span className="text-red-700" title={a.disabledReason ?? ""}>Inactif{a.disabledReason && ` : ${a.disabledReason}`}</span>}</td>
+                <td title={a.disabledReason ?? ""}>{a.isActive ? <Pill tone="ok">Actif</Pill> : <Pill tone="bad">Inactif{a.disabledReason && ` : ${a.disabledReason}`}</Pill>}</td>
                 <td className="text-xs text-slate-500">{a.lastSyncedAt?.toLocaleString("fr-FR") ?? "jamais"}</td>
                 <td>
                   <form action={adminUpdateAccountAction}>
@@ -143,24 +170,24 @@ export default async function Admin() {
         <details className="rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer text-sm font-semibold">Ajouter un compte</summary><div className="mt-4"><AccountForm /></div></details>
       </Section>
 
-      <Section title="Attribution manuelle / VIP (0 % Fraud Score)">
+      <Section id="vip" title="Attribution manuelle, IP vierge 0 % Fraud Score">
         <VipForm countries={cat.countries.map((c) => ({ code: c.code, name: c.name }))} />
       </Section>
 
       <Section title="Derniers remplacements">
         <Table head={["Date", "Client", "Ancienne IP", "Nouvelle IP", "Motif", "Statut"]}>
           {replacements.map((r) => (
-            <tr key={r.id}><td>{r.createdAt.toLocaleString("fr-FR")}</td><td>{r.user.email}</td><td>{r.oldIp}</td><td>{r.newIp ?? "en attente"}</td><td>{r.reason}</td><td title={r.error ?? ""}>{r.status}</td></tr>
+            <tr key={r.id}><td>{r.createdAt.toLocaleString("fr-FR")}</td><td>{r.user.email}</td><td>{r.oldIp}</td><td>{r.newIp ?? "en attente"}</td><td>{r.reason}</td><td title={r.error ?? ""}><Pill tone={(REPLACE_STATUS[r.status] ?? ["", "off"])[1]}>{(REPLACE_STATUS[r.status] ?? [r.status])[0]}</Pill></td></tr>
           ))}
         </Table>
       </Section>
 
-      <Section title={`IP actives et suspendues (${proxies.length})`}>
+      <Section id="ip" title={`IP actives et suspendues (${proxies.length})`}>
         <Table head={["Client", "Localisation", "IP", "Compte", "Expire", "Statut", ""]}>
           {proxies.map((p) => (
             <tr key={p.id}>
-              <td>{p.user.email}</td><td>{p.city ? `${p.city}, ` : ""}{p.countryCode}</td><td className="font-mono">{p.ipAddress}</td>
-              <td>{p.isVip ? "VIP" : p.providerAccount?.label ?? p.source}</td><td>{p.expiresAt.toLocaleDateString("fr-FR")}</td><td>{p.status}</td>
+              <td>{p.user.email}</td><td>{where(p.city, p.countryCode)}</td><td className="font-mono">{p.ipAddress}</td>
+              <td>{p.isVip ? "VIP" : p.providerAccount?.label ?? p.source}</td><td>{p.expiresAt.toLocaleDateString("fr-FR")}</td><td><Pill tone={PROXY_STATUS[p.status][1]}>{PROXY_STATUS[p.status][0]}</Pill></td>
               <td>
                 <form action={adminSetProxyStatusAction}>
                   <input type="hidden" name="proxyId" value={p.id} />
@@ -173,21 +200,22 @@ export default async function Admin() {
         </Table>
       </Section>
 
-      <Section title="Dernières commandes">
-        <Table head={["Date", "Client", "Type", "Détail", "Montant", "Paiement", "Livraison"]}>
+      <Section id="commandes" title="Dernières commandes">
+        <Table head={["Date", "Client", "Type", "Détail", "Montant", "Statut"]}>
           {orders.map((o) => (
-            <tr key={o.id}><td>{o.createdAt.toLocaleString("fr-FR")}</td><td>{o.user.email}</td><td>{o.type}</td><td>{o.quantity}× {o.city ? `${o.city}, ` : ""}{o.countryCode} · {durationLabel(o.durationDays)}{o.cleanIp && " · vierge"}</td><td>{formatFcfa(o.amountFcfa)}</td><td>{o.status}</td><td>{o.fulfillment}</td></tr>
+            <tr key={o.id}><td>{o.createdAt.toLocaleString("fr-FR")}</td><td>{o.user.email}</td><td>{o.type === "RENEW" ? "Prolongation" : "Achat"}</td><td>{o.quantity} × {where(o.city, o.countryCode)} · {durationLabel(o.durationDays)}{o.cleanIp && " · vierge"}</td><td className="whitespace-nowrap">{formatFcfa(o.amountFcfa)}</td><td><OrderStatus o={o} /></td></tr>
           ))}
         </Table>
       </Section>
     </div>
+    </AppShell>
   );
 }
 
-function Section({ title, action, tone, children }: { title: string; action?: React.ReactNode; tone?: "warn" | "error"; children: React.ReactNode }) {
+function Section({ id, title, action, tone, children }: { id?: string; title: string; action?: React.ReactNode; tone?: "warn" | "error"; children: React.ReactNode }) {
   const border = tone === "error" ? "border-red-300" : tone === "warn" ? "border-amber-300" : "border-slate-200";
   return (
-    <section className={`space-y-4 rounded-2xl border bg-white p-6 ${border}`}>
+    <section id={id} className={`scroll-mt-24 space-y-4 rounded-2xl border bg-white p-6 ${border}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className={`font-semibold ${tone === "error" ? "text-red-700" : tone === "warn" ? "text-amber-800" : ""}`}>{title}</h2>
         {action}
@@ -210,7 +238,7 @@ function Kpi({ k, v, s, warn }: { k: string; v: string; s?: string; warn?: boole
 function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200">
-      <table className="table-clean">
+      <table className="table-clean [&_td]:whitespace-nowrap">
         <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{children}</tbody>
       </table>

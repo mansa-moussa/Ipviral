@@ -41,12 +41,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <Link href="/#faq" className="hover:text-ink">FAQ</Link>
               </div>
             )}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               {user ? (
                 <>
-                  {user.role === "ADMIN" && <Link href="/admin" className="btn-ghost btn-sm">Admin</Link>}
+                  {user.role === "ADMIN" && <Link href="/admin" className="btn-ghost btn-sm px-2.5 sm:px-3.5">Admin</Link>}
                   <Link href="/dashboard" className="btn-ghost btn-sm">Mon espace</Link>
-                  <form action={logoutAction}><button className="btn-sm btn text-slate-500 hover:text-ink">Déconnexion</button></form>
+                  <form action={logoutAction}><button className="btn-sm btn px-2 text-slate-500 hover:text-ink" aria-label="Déconnexion"><span className="hidden sm:inline">Déconnexion</span><span className="sm:hidden">Quitter</span></button></form>
                 </>
               ) : (
                 <>
