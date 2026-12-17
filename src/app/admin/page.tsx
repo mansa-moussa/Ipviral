@@ -38,6 +38,8 @@ export default async function Admin() {
   const me = await requireAdmin();
   const since30 = new Date(Date.now() - 30 * 86400000);
 
+  const lastPayErr = await db.setting.findUnique({ where: { key: "payment.lastError" } }).then((r) => (r ? (JSON.parse(r.value) as { at: string; message: string }) : null)).catch(() => null);
+  const payErrRecent = lastPayErr && Date.now() - new Date(lastPayErr.at).getTime() < 7 * 86400_000;
   const [all, month, failed, pendingReplacements, replacements, proxies, orders, accounts, manual, prices, cat] = await Promise.all([
     db.order.aggregate({ where: { status: "PAID" }, _sum: { amountFcfa: true, costUsd: true }, _count: true }),
     db.order.aggregate({ where: { status: "PAID", paidAt: { gte: since30 } }, _sum: { amountFcfa: true }, _count: true }),
@@ -80,7 +82,13 @@ export default async function Admin() {
       </Section>
 
       <div id="a-traiter" className="scroll-mt-24 space-y-8">
-        {failed.length + pendingReplacements.length + manual.length === 0 && (
+        {payErrRecent && lastPayErr && (
+          <Section title="Dernière erreur de paiement" tone="error">
+            <p className="text-sm text-slate-600">Le {new Date(lastPayErr.at).toLocaleString("fr-FR")}, un paiement n&apos;a pas pu démarrer. Réponse de la passerelle :</p>
+            <pre className="mt-3 whitespace-pre-wrap break-all rounded-lg bg-slate-50 p-3 text-xs text-slate-800">{lastPayErr.message}</pre>
+          </Section>
+        )}
+        {!payErrRecent && failed.length + pendingReplacements.length + manual.length === 0 && (
           <Section title="À traiter"><p className="flex items-center gap-2 text-sm text-slate-600"><Icon name="check" size={16} className="text-emerald-600" />Rien à traiter : toutes les commandes payées sont livrées.</p></Section>
         )}
       {failed.length > 0 && (

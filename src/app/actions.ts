@@ -72,13 +72,23 @@ export async function checkoutAction(_: FormState, fd: FormData): Promise<FormSt
     });
   } catch (e) {
     console.error(e);
-    return { error: clientError(e) };
+    await notePaymentError(e);
+    return { error: clientError(e, user.role === "ADMIN") };
   }
   redirect(url);
 }
 
-function clientError(e: unknown): string {
+/** Garde la dernière erreur de la passerelle pour l'afficher dans l'admin (les logs Render ne sont pas toujours lus). */
+async function notePaymentError(e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (!msg.startsWith("Moneroo")) return;
+  const value = JSON.stringify({ at: new Date().toISOString(), message: msg.slice(0, 1500) });
+  await db.setting.upsert({ where: { key: "payment.lastError" }, update: { value }, create: { key: "payment.lastError", value } }).catch(() => {});
+}
+
+function clientError(e: unknown, isAdmin = false): string {
   const msg = e instanceof Error ? e.message : "";
+  if (isAdmin && msg) return msg;
   // Les erreurs techniques de la passerelle restent dans les logs, le client voit un message simple.
   if (!msg || msg.startsWith("Moneroo")) return "Le paiement n'a pas pu démarrer. Réessayez dans un instant ou contactez le support.";
   return msg;
@@ -92,7 +102,8 @@ export async function renewAction(_: FormState, fd: FormData): Promise<FormState
     url = await startCheckout({ user, type: "RENEW", countryCode: "", quantity: 1, durationDays: Number(fd.get("days")), targetProxyId: String(fd.get("proxyId")) });
   } catch (e) {
     console.error(e);
-    return { error: clientError(e) };
+    await notePaymentError(e);
+    return { error: clientError(e, user.role === "ADMIN") };
   }
   redirect(url);
 }
