@@ -69,7 +69,7 @@ export async function startCheckout(p: {
   });
   const { providerTxId, checkoutUrl } = await gw.initialize({
     orderId: order.id,
-    amount: order.amountFcfa,
+    amount: chargeAmount(order.amountFcfa, order.currency),
     currency: order.currency,
     description: `${p.type === "NEW" ? `${q.quantity} proxy ISP` : "Prolongation IP"} ${city ? `${city}, ` : ""}${countryName(p.countryCode)}${p.cleanIp ? " (IP vierge)" : ""} - ${durationLabel(q.days)}`,
     customerEmail: p.user.email,
@@ -96,7 +96,7 @@ export async function confirmPayment(providerTxId: string) {
     await db.order.updateMany({ where: { id: order.id, status: "PENDING" }, data: { status: "FAILED" } });
     return;
   }
-  if (v.amount < order.amountFcfa || v.currency !== order.currency || (v.orderId && v.orderId !== order.id)) {
+  if (v.amount < chargeAmount(order.amountFcfa, order.currency) || v.currency !== order.currency || (v.orderId && v.orderId !== order.id)) {
     await alertAdmin("Montant/devise incohérent", JSON.stringify({ order, v }, null, 2));
     throw new Error("Paiement incohérent avec la commande");
   }
@@ -309,4 +309,14 @@ export async function completeReplacement(requestId: string, c: ManualCreds) {
     subject: "Votre IP a été remplacée",
     html: `<p>Votre IP ${escapeHtml(req.oldIp)} est remplacée par <b>${escapeHtml(creds.ipAddress)}</b>.</p><p><code>${escapeHtml(creds.ipAddress)}:${creds.httpPort}:${escapeHtml(creds.username)}:${escapeHtml(creds.password)}</code> (HTTP), SOCKS5 port ${creds.socksPort}</p><p><a href="${appUrl()}/dashboard/proxies">Voir mes proxies</a></p>`,
   });
+}
+
+/**
+ * Montant à encaisser dans la devise de la passerelle. Les prix sont en FCFA ; en XOF/XAF on encaisse tel quel.
+ * En USD ou EUR (par exemple le guichet de test Moneroo, qui ne fonctionne qu'en USD), on convertit, arrondi au supérieur.
+ */
+export function chargeAmount(fcfa: number, currency: string): number {
+  if (currency === "XOF" || currency === "XAF") return fcfa;
+  const rate = currency === "EUR" ? 655.957 : Number(process.env.USD_TO_FCFA ?? 620);
+  return Math.max(1, Math.ceil(fcfa / rate));
 }
