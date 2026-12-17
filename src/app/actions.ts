@@ -72,9 +72,16 @@ export async function checkoutAction(_: FormState, fd: FormData): Promise<FormSt
     });
   } catch (e) {
     console.error(e);
-    return { error: e instanceof Error ? e.message : "Erreur lors de l'initialisation du paiement" };
+    return { error: clientError(e) };
   }
   redirect(url);
+}
+
+function clientError(e: unknown): string {
+  const msg = e instanceof Error ? e.message : "";
+  // Les erreurs techniques de la passerelle restent dans les logs, le client voit un message simple.
+  if (!msg || msg.startsWith("Moneroo")) return "Le paiement n'a pas pu démarrer. Réessayez dans un instant ou contactez le support.";
+  return msg;
 }
 
 export async function renewAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -84,7 +91,8 @@ export async function renewAction(_: FormState, fd: FormData): Promise<FormState
   try {
     url = await startCheckout({ user, type: "RENEW", countryCode: "", quantity: 1, durationDays: Number(fd.get("days")), targetProxyId: String(fd.get("proxyId")) });
   } catch (e) {
-    return { error: e instanceof Error ? e.message : "Erreur" };
+    console.error(e);
+    return { error: clientError(e) };
   }
   redirect(url);
 }

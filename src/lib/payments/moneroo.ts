@@ -27,8 +27,12 @@ export const moneroo: PaymentGateway = {
 
   async initialize(i) {
     const local = i.customerEmail.split("@")[0].replace(/[^\p{L}\p{N} ._-]/gu, " ").trim().slice(0, 40) || "Client";
-    // Moneroo n'accepte que des valeurs texte dans metadata.
-    const metadata = Object.fromEntries(Object.entries({ ...i.metadata, orderId: i.orderId }).map(([k, v]) => [k, String(v)]));
+    // Moneroo n'accepte que des valeurs texte non vides dans metadata (une chaîne vide devient null chez eux).
+    const metadata = Object.fromEntries(
+      Object.entries({ ...i.metadata, orderId: i.orderId })
+        .filter(([, v]) => v !== null && v !== undefined && String(v) !== "")
+        .map(([k, v]) => [k, String(v)]),
+    );
     const json = await call("/payments/initialize", {
       method: "POST",
       body: JSON.stringify({
