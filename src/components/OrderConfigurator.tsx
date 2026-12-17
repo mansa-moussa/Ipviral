@@ -1,5 +1,7 @@
 "use client";
 
+import { Submit } from "./Submit";
+
 import { useActionState, useState } from "react";
 import { checkoutAction } from "@/app/actions";
 import type { Country, Plan } from "@/lib/catalog";
@@ -120,7 +122,7 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
             <span className="text-slate-500">Total</span>
             <span className="text-[28px] font-bold tracking-tight">{formatFcfa(q.total)}</span>
           </div>
-          <button className="btn-primary w-full" disabled={pending || soldOut}>{soldOut ? "Pays en rupture" : pending ? "Redirection…" : `Payer ${formatFcfa(q.total)}`}</button>
+          <Submit className="btn-primary w-full" disabled={soldOut}>{soldOut ? "Pays en rupture" : `Payer ${formatFcfa(q.total)}`}</Submit>
           {state?.error && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{state.error}</p>}
           <p className="text-center text-xs text-slate-500">Orange Money · MTN MoMo · Wave · Moov · Airtel · Carte</p>
         </div>

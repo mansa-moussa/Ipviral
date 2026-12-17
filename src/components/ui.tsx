@@ -1,16 +1,16 @@
 import Link from "next/link";
 
 /** Logo texte, fidèle au logo fourni : « IP » gras en bleu, « VIRAL » fin en bleu nuit. */
-export function Logo({ className = "text-[22px]" }: { className?: string }) {
+export function Logo({ className = "text-[22px]", href = "/" }: { className?: string; href?: string }) {
   return (
-    <Link href="/" aria-label="IPviral, accueil" className={`leading-none tracking-[0.02em] ${className}`}>
+    <Link href={href} aria-label="IPviral, accueil" className={`leading-none tracking-[0.02em] ${className}`}>
       <b className="font-extrabold text-brand">IP</b>
       <span className="font-normal text-ink">VIRAL</span>
     </Link>
   );
 }
 
-type IconName = "check" | "arrow" | "grid" | "plus" | "list" | "server" | "copy" | "download" | "refresh" | "alert" | "back" | "shield" | "clock" | "globe";
+type IconName = "check" | "arrow" | "grid" | "plus" | "list" | "server" | "copy" | "download" | "refresh" | "alert" | "back" | "shield" | "clock" | "globe" | "user" | "logout" | "settings";
 const PATHS: Record<IconName, string> = {
   check: "M4 10.5l3.5 3.5L16 5.5",
   arrow: "M5 10h10m-4-4 4 4-4 4",
@@ -25,6 +25,9 @@ const PATHS: Record<IconName, string> = {
   alert: "M10 3 2.5 16.5h15zM10 8v4M10 14.2v.1",
   shield: "M10 2.5 4 5v4.5c0 4 2.6 6.9 6 8 3.4-1.1 6-4 6-8V5z",
   clock: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM10 6v4l2.5 2",
+  user: "M10 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3.5 17c.8-3 3.4-4.5 6.5-4.5s5.7 1.5 6.5 4.5",
+  logout: "M8 4H4.5v12H8M12 6.5 15.5 10 12 13.5M15.5 10H7.5",
+  settings: "M10 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4",
   globe: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM3 10h14M10 3c2 2.2 2.8 4.6 2.8 7s-.8 4.8-2.8 7c-2-2.2-2.8-4.6-2.8-7S8 5.2 10 3z",
 };
 

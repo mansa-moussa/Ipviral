@@ -1,3 +1,4 @@
+import { cache } from "react";
 import "server-only";
 import bcrypt from "bcryptjs";
 import { jwtVerify, SignJWT } from "jose";
@@ -36,17 +37,18 @@ export async function endSession() {
   (await cookies()).delete(COOKIE);
 }
 
-export async function currentUser() {
+/** Une seule lecture par requête, même si layout et page la demandent. */
+export const currentUser = cache(async () => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, key());
     if (!payload.sub) return null;
-    return db.user.findUnique({ where: { id: payload.sub }, select: { id: true, email: true, role: true } });
+    return db.user.findUnique({ where: { id: payload.sub }, select: { id: true, email: true, role: true, name: true } });
   } catch {
     return null;
   }
-}
+});
 
 export async function requireUser(next = "/dashboard") {
   const u = await currentUser();

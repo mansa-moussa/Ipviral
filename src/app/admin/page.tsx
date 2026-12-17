@@ -4,6 +4,7 @@ import { DeliverForm, PricesForm, ReplaceForm } from "@/components/AdminForms";
 import { AppShell } from "@/components/AppShell";
 import { OrderStatus } from "@/components/OrderStatus";
 import { Flag, Icon, PageTitle } from "@/components/ui";
+import { Submit } from "@/components/Submit";
 import { VipForm } from "@/components/VipForm";
 import { requireAdmin } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog-server";
@@ -74,7 +75,7 @@ export default async function Admin() {
         <Kpi k="Crédits restants" v={`${poolBalance.toFixed(2)} $`} s={`${active.length}/${accounts.length} comptes actifs · ≈ ${poolCapacity} IP de 30 j`} warn={active.length === 0 || poolCapacity < 5} />
       </section>
 
-      <Section id="catalogue" title="Catalogue IPRoyal" action={<form action={adminSyncCatalogAction}><button className="btn-ghost btn-sm"><Icon name="refresh" size={16} />Synchroniser maintenant</button></form>}>
+      <Section id="catalogue" title="Catalogue IPRoyal" action={<form action={adminSyncCatalogAction}><Submit className="btn-ghost btn-sm"><Icon name="refresh" size={16} />Synchroniser maintenant</Submit></form>}>
         <p className="text-sm text-slate-600">
           {cat.source === "live" ? `Lu chez IPRoyal le ${new Date(cat.fetchedAt).toLocaleString("fr-FR")}, relu automatiquement toutes les 5 minutes.` : "Instantané du 15/12/2026 : ajoutez un compte IPRoyal réel au pool pour la synchronisation en direct."}
           {" "}{inStock} pays en stock sur {cat.countries.length} · durées : {cat.plans.map((p) => `${durationLabel(p.days)} (${p.priceUsd} $)`).join(", ")}.
@@ -99,7 +100,7 @@ export default async function Admin() {
                 <td>{o.user.email}</td><td>{o.type === "RENEW" ? "Prolongation" : "Achat"} · {o.quantity} × {where(o.city, o.countryCode)} · {durationLabel(o.durationDays)}</td><td>{formatFcfa(o.amountFcfa)}</td>
                 <td>{o.fulfillmentTries}</td>
                 <td className="max-w-xs truncate text-red-700" title={o.fulfillmentError ?? ""}>{o.fulfillment === "PROVIDER_PENDING" ? `En attente chez le fournisseur (${o.providerOrderRef})` : o.fulfillmentError ?? o.fulfillment}</td>
-                <td><form action={adminRetryAction}><input type="hidden" name="orderId" value={o.id} /><button className="btn-ghost btn-sm">Relancer</button></form></td>
+                <td><form action={adminRetryAction}><input type="hidden" name="orderId" value={o.id} /><Submit className="btn-ghost btn-sm">Relancer</Submit></form></td>
               </tr>
             ))}
           </Table>
@@ -131,7 +132,7 @@ export default async function Admin() {
               {o.type === "NEW" ? (
                 <DeliverForm orderId={o.id} />
               ) : (
-                <form action={adminCompleteRenewalAction}><input type="hidden" name="orderId" value={o.id} /><button className="btn-primary">Prolongation faite chez le fournisseur</button></form>
+                <form action={adminCompleteRenewalAction}><input type="hidden" name="orderId" value={o.id} /><Submit className="btn-primary">Prolongation faite chez le fournisseur</Submit></form>
               )}
             </div>
           ))}
@@ -143,7 +144,7 @@ export default async function Admin() {
         <PricesForm rows={cat.plans.map((p) => ({ days: p.days, label: durationLabel(p.days), price: planPrice(prices, p.days), city: cityPrice(prices, p.days), clean: cleanPrice(prices, p.days), usd: p.priceUsd }))} />
       </Section>
 
-      <Section id="fournisseurs" title="Comptes fournisseurs" action={<form action={adminSyncBalancesAction}><button className="btn-ghost btn-sm"><Icon name="refresh" size={16} />Synchroniser les soldes</button></form>}>
+      <Section id="fournisseurs" title="Comptes fournisseurs" action={<form action={adminSyncBalancesAction}><Submit className="btn-ghost btn-sm"><Icon name="refresh" size={16} />Synchroniser les soldes</Submit></form>}>
         <p className="text-sm text-slate-600">Chaque commande est achetée sur le premier compte actif (priorité, puis crédits qui expirent le plus tôt). S&apos;il n&apos;a plus assez de solde, le site passe au suivant, puis à ProxyWing. Une prolongation se fait toujours sur le compte d&apos;origine de l&apos;IP.</p>
         <Table head={["Priorité", "Compte", "Solde", "Crédits valables jusqu'au", "IP actives", "Statut", "Synchro", ""]}>
           {accounts.map((a) => {
@@ -154,7 +155,7 @@ export default async function Admin() {
                   <form action={adminUpdateAccountAction} className="flex gap-1">
                     <input type="hidden" name="id" value={a.id} /><input type="hidden" name="op" value="priority" />
                     <input name="priority" type="number" min={0} defaultValue={a.priority} className="input h-9 w-16" />
-                    <button className="btn-ghost btn-sm">OK</button>
+                    <Submit className="btn-ghost btn-sm">OK</Submit>
                   </form>
                 </td>
                 <td><b>{a.label}</b><br /><span className="text-xs text-slate-500">{a.provider}</span></td>
@@ -163,7 +164,7 @@ export default async function Admin() {
                   <form action={adminUpdateAccountAction} className="flex items-center gap-1">
                     <input type="hidden" name="id" value={a.id} /><input type="hidden" name="op" value="expiry" />
                     <input name="creditsExpireAt" type="date" defaultValue={a.creditsExpireAt?.toISOString().slice(0, 10) ?? ""} className={`input h-9 w-40 ${a.creditsExpireAt && a.creditsExpireAt.getTime() - Date.now() < 30 * 86_400_000 ? "border-amber-400 text-amber-800" : ""}`} />
-                    <button className="btn-ghost btn-sm">OK</button>
+                    <Submit className="btn-ghost btn-sm">OK</Submit>
                   </form>
                 </td>
                 <td>{a._count.proxies}</td>
@@ -172,7 +173,7 @@ export default async function Admin() {
                 <td>
                   <form action={adminUpdateAccountAction}>
                     <input type="hidden" name="id" value={a.id} /><input type="hidden" name="op" value="toggle" />
-                    <button className="btn-ghost btn-sm">{a.isActive ? "Désactiver" : "Activer"}</button>
+                    <Submit className="btn-ghost btn-sm">{a.isActive ? "Désactiver" : "Activer"}</Submit>
                   </form>
                 </td>
               </tr>
@@ -205,7 +206,7 @@ export default async function Admin() {
                 <form action={adminSetProxyStatusAction}>
                   <input type="hidden" name="proxyId" value={p.id} />
                   <input type="hidden" name="status" value={p.status === "SUSPENDED" ? "ACTIVE" : "SUSPENDED"} />
-                  <button className="btn-ghost btn-sm">{p.status === "SUSPENDED" ? "Réactiver" : "Suspendre"}</button>
+                  <Submit className="btn-ghost btn-sm">{p.status === "SUSPENDED" ? "Réactiver" : "Suspendre"}</Submit>
                 </form>
               </td>
             </tr>

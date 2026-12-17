@@ -46,7 +46,11 @@ export async function runDailyJobs(now = new Date()) {
  * Filet de sécurité sans service CRON payant : au plus une exécution par 20 h, déclenchée
  * par le trafic du site. La réclamation est atomique (une seule instance l'exécute).
  */
+let lastCheck = 0;
 export async function maybeRunDailyJobs() {
+  // Évite deux écritures en base à chaque page : on ne vérifie qu'une fois toutes les 10 minutes par serveur.
+  if (Date.now() - lastCheck < 10 * 60_000) return;
+  lastCheck = Date.now();
   const KEY = "lastDailyRun";
   const now = new Date();
   const threshold = new Date(now.getTime() - 20 * 3600 * 1000).toISOString();

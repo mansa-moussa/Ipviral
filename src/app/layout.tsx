@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import Link from "next/link";
 import { after } from "next/server";
-import { logoutAction } from "./actions";
+import NextTopLoader from "nextjs-toploader";
+import { AccountMenu } from "@/components/AccountMenu";
 import { Logo } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
@@ -25,6 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="fr" className={inter.variable}>
       <body className="flex min-h-dvh flex-col">
+        <NextTopLoader color="#0A55FF" height={3} showSpinner={false} shadow={false} />
         {isDemo() && (
           <div className="bg-ink px-4 py-1.5 text-center text-xs font-medium text-white">
             Mode démo : paiements et proxies simulés, aucun débit réel.
@@ -32,7 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         )}
         <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-md backdrop-saturate-150">
           <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
-            <Logo />
+            <Logo href={user ? "/dashboard" : "/"} />
             {!user && (
               <div className="hidden items-center gap-8 text-sm text-slate-600 md:flex">
                 <Link href="/#pays" className="hover:text-ink">Pays</Link>
@@ -44,9 +46,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="flex items-center gap-1.5 sm:gap-2">
               {user ? (
                 <>
-                  {user.role === "ADMIN" && <Link href="/admin" className="btn-ghost btn-sm px-2.5 sm:px-3.5">Admin</Link>}
-                  <Link href="/dashboard" className="btn-ghost btn-sm">Mon espace</Link>
-                  <form action={logoutAction}><button className="btn-sm btn px-2 text-slate-500 hover:text-ink" aria-label="Déconnexion"><span className="hidden sm:inline">Déconnexion</span><span className="sm:hidden">Quitter</span></button></form>
+                  <Link href="/dashboard/buy" className="btn-primary btn-sm hidden sm:inline-flex">Acheter</Link>
+                  <AccountMenu email={user.email} name={user.name ?? null} isAdmin={user.role === "ADMIN"} />
                 </>
               ) : (
                 <>

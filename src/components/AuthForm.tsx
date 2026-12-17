@@ -1,5 +1,7 @@
 "use client";
 
+import { Submit } from "./Submit";
+
 import Link from "next/link";
 import { useActionState } from "react";
 import { loginAction, registerAction } from "@/app/actions";
@@ -32,7 +34,7 @@ export function AuthForm({ mode, next, google, error }: { mode: "login" | "regis
         </label>
       )}
       {state?.error && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{state.error}</p>}
-      <button className="btn-primary w-full" disabled={pending}>{pending ? "…" : mode === "login" ? "Se connecter" : "Créer mon compte"}</button>
+      <Submit className="btn-primary w-full">{mode === "login" ? "Se connecter" : "Créer mon compte"}</Submit>
       <p className="text-center text-sm text-slate-500">
         {mode === "login" ? <>Pas de compte ? <Link className="font-medium text-brand" href={`/register${q}`}>Inscription</Link></> : <>Déjà inscrit ? <Link className="font-medium text-brand" href={`/login${q}`}>Connexion</Link></>}
       </p>

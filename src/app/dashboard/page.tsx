@@ -12,11 +12,9 @@ const DAY = 86_400_000;
 
 export default async function Overview() {
   const user = await requireUser("/dashboard");
-  const in7d = new Date(Date.now() + 7 * DAY);
-  const [active, renew, spent, orders, cat] = await Promise.all([
+  const [active, renew, orders, cat] = await Promise.all([
     db.proxy.count({ where: { userId: user.id, status: "ACTIVE" } }),
-    db.proxy.findMany({ where: { userId: user.id, status: "ACTIVE", expiresAt: { lte: in7d } }, orderBy: { expiresAt: "asc" }, take: 5 }),
-    db.order.aggregate({ where: { userId: user.id, status: "PAID" }, _sum: { amountFcfa: true }, _count: true }),
+    db.proxy.findMany({ where: { userId: user.id, status: "ACTIVE" }, orderBy: { expiresAt: "asc" }, take: 5 }),
     db.order.findMany({ where: { userId: user.id, status: { not: "FAILED" } }, orderBy: { createdAt: "desc" }, take: 5 }),
     getCatalog(),
   ]);
@@ -39,17 +37,11 @@ export default async function Overview() {
         </div>
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Stat k="IP actives" v={String(active)} href="/dashboard/proxies" />
-        <Stat k="À renouveler sous 7 jours" v={String(renew.length)} warn={renew.length > 0} href="/dashboard/proxies" />
-        <Stat k={`Dépensé · ${spent._count} commande${spent._count > 1 ? "s" : ""}`} v={formatFcfa(spent._sum.amountFcfa ?? 0)} href="/dashboard/orders" />
-      </div>
-
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card p-0">
-          <Head title="À renouveler" href="/dashboard/proxies" link="Mes proxies" />
+          <Head title={`Mes IP (${active})`} href="/dashboard/proxies" link="Tout voir" />
           {renew.length === 0 ? (
-            <Empty>{active ? "Aucune IP n'expire dans les 7 prochains jours." : "Vous n'avez pas encore d'IP active."}</Empty>
+            <Empty>Vous n&apos;avez pas encore d&apos;IP. <Link href="/dashboard/buy" className="font-medium text-brand">Acheter une IP</Link></Empty>
           ) : (
             <ul>
               {renew.map((p) => (
@@ -59,8 +51,8 @@ export default async function Overview() {
                     <span className="min-w-0"><span className="block truncate font-mono text-[13px]">{p.ipAddress}</span><span className="text-xs text-slate-500">{p.city ? `${p.city}, ` : ""}{countryName(p.countryCode)}</span></span>
                   </span>
                   <span className="flex shrink-0 items-center gap-3">
-                    <span className={`text-xs font-semibold ${daysLeft(p.expiresAt) <= 3 ? "text-amber-700" : "text-slate-500"}`}>{daysLeft(p.expiresAt)} j</span>
-                    <Link href={`/dashboard/proxies#${p.id}`} className="btn-ghost btn-sm">Prolonger</Link>
+                    <span className={`text-xs ${daysLeft(p.expiresAt) <= 3 ? "font-semibold text-amber-700" : "text-slate-500"}`}>jusqu&apos;au {p.expiresAt.toLocaleDateString("fr-FR")}</span>
+                    <Link href={`/dashboard/proxies#${p.id}`} className="btn-ghost btn-sm">Gérer</Link>
                   </span>
                 </li>
               ))}
@@ -136,11 +128,3 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="border-t border-slate-100 px-6 py-8 text-center text-sm text-slate-500">{children}</p>;
 }
 
-function Stat({ k, v, href, warn }: { k: string; v: string; href: string; warn?: boolean }) {
-  return (
-    <Link href={href} className="card block transition hover:border-slate-300">
-      <p className="text-sm text-slate-500">{k}</p>
-      <p className={`mt-1 text-3xl font-bold tracking-tight ${warn ? "text-amber-600" : ""}`}>{v}</p>
-    </Link>
-  );
-}

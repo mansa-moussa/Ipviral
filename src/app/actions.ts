@@ -301,3 +301,39 @@ export async function adminCompleteReplacementAction(_: FormState, fd: FormData)
   revalidatePath("/admin");
   return { ok: `Nouvelle IP ${creds.ipAddress} livrée au client.` };
 }
+
+/* ---------- Paramètres du compte ---------- */
+
+export async function updateProfileAction(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser("/dashboard/compte");
+  const name = String(fd.get("name") ?? "").trim().slice(0, 60);
+  await db.user.update({ where: { id: user.id }, data: { name: name || null } });
+  revalidatePath("/", "layout");
+  return { ok: "Nom enregistré." };
+}
+
+export async function updateEmailAction(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser("/dashboard/compte");
+  if (!rateLimit(`account:${user.id}`, 10, 10 * 60_000)) return { error: "Trop de tentatives, patientez quelques minutes." };
+  const email = String(fd.get("email") ?? "").trim().toLowerCase();
+  if (!z.string().email().safeParse(email).success) return { error: "Adresse email invalide." };
+  const full = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+  if (full.passwordHash && !(await verifyPassword(String(fd.get("password") ?? ""), full.passwordHash))) return { error: "Mot de passe incorrect." };
+  if (email === full.email) return { ok: "C'est déjà votre adresse." };
+  if (await db.user.findUnique({ where: { email } })) return { error: "Cette adresse est déjà utilisée par un autre compte." };
+  await db.user.update({ where: { id: user.id }, data: { email } });
+  revalidatePath("/", "layout");
+  return { ok: "Adresse email modifiée." };
+}
+
+export async function updatePasswordAction(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser("/dashboard/compte");
+  if (!rateLimit(`account:${user.id}`, 10, 10 * 60_000)) return { error: "Trop de tentatives, patientez quelques minutes." };
+  const next = String(fd.get("next") ?? "");
+  if (next.length < 8) return { error: "Le nouveau mot de passe doit faire au moins 8 caractères." };
+  if (next !== String(fd.get("confirm") ?? "")) return { error: "Les deux mots de passe ne sont pas identiques." };
+  const full = await db.user.findUniqueOrThrow({ where: { id: user.id } });
+  if (full.passwordHash && !(await verifyPassword(String(fd.get("current") ?? ""), full.passwordHash))) return { error: "Mot de passe actuel incorrect." };
+  await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(next) } });
+  return { ok: "Mot de passe modifié." };
+}

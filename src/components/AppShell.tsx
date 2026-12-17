@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./ui";
 
-type NavItem = { href: string; label: string; icon: "grid" | "plus" | "list" | "server" | "refresh" | "shield" | "globe" | "alert" | "clock" };
+type NavItem = { href: string; label: string; icon: "grid" | "plus" | "list" | "server" | "refresh" | "shield" | "globe" | "alert" | "clock" | "settings" };
 const CLIENT_NAV: NavItem[] = [
   { href: "/dashboard", label: "Accueil", icon: "grid" },
   { href: "/dashboard/proxies", label: "Mes proxies", icon: "server" },
   { href: "/dashboard/orders", label: "Mes commandes", icon: "list" },
   { href: "/dashboard/buy", label: "Acheter", icon: "plus" },
   { href: "/dashboard/guide", label: "Guide de démarrage", icon: "shield" },
+  { href: "/dashboard/compte", label: "Paramètres", icon: "settings" },
 ];
 
 /** Espace client : menu latéral sur ordinateur, onglets défilants sur mobile. */
