@@ -11,7 +11,7 @@ export default async function AccountPage() {
   const hasPassword = !!full.passwordHash;
   return (
     <div className="max-w-2xl space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight">Paramètres du compte</h1>
+      <h1 className="page-title">Paramètres du compte</h1>
 
       <Block title="Profil">
         <SubmitForm action={updateProfileAction} submit="Enregistrer" className="space-y-4" submitClassName="btn-primary">
@@ -34,7 +34,7 @@ export default async function AccountPage() {
         </SubmitForm>
       </Block>
 
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         Compte créé le {full.createdAt.toLocaleDateString("fr-FR")}{full.googleId ? " · connexion Google activée" : ""}.
       </p>
     </div>
@@ -43,9 +43,9 @@ export default async function AccountPage() {
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white">
-      <h2 className="border-b border-slate-100 px-6 py-4 font-semibold">{title}</h2>
-      <div className="p-6">{children}</div>
+    <section className="rounded-xl bg-surface">
+      <h2 className="section-title border-b border-line px-5 py-4">{title}</h2>
+      <div className="p-5">{children}</div>
     </section>
   );
 }

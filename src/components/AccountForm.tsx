@@ -24,7 +24,7 @@ export function AccountForm() {
         <label className="label" htmlFor="acc-priority">Priorité (petit = utilisé en premier)</label>
         <input id="acc-priority" name="priority" type="number" min={0} defaultValue={1} className="input" />
       </div>
-      <p className="text-xs text-slate-500 sm:col-span-3">Les comptes sont nommés automatiquement (IPRoyal-01, IPRoyal-02…). Chaque clé est chiffrée en base et son solde est lu tout de suite. Une clé déjà enregistrée est ignorée. Pour ProxyWing, mettez une priorité haute (ex. 100) pour qu&apos;il ne serve qu&apos;en secours.</p>
+      <p className="text-xs text-muted sm:col-span-3">Les comptes sont nommés automatiquement (IPRoyal-01, IPRoyal-02…). Chaque clé est chiffrée en base et son solde est lu tout de suite. Une clé déjà enregistrée est ignorée. Pour ProxyWing, mettez une priorité haute (ex. 100) pour qu&apos;il ne serve qu&apos;en secours.</p>
     </SubmitForm>
   );
 }

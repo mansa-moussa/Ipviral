@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { logoutAction } from "@/app/actions";
 import { Icon } from "./ui";
 
-/** Menu du compte en haut à droite : initiale, puis profil, admin et déconnexion. */
-export function AccountMenu({ email, name, isAdmin }: { email: string; name: string | null; isAdmin: boolean }) {
+/** Menu du compte en haut à droite : initiale (et email dans l'espace client), puis profil, admin et déconnexion. */
+export function AccountMenu({ email, name, isAdmin, full = false }: { email: string; name: string | null; isAdmin: boolean; full?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -18,19 +18,21 @@ export function AccountMenu({ email, name, isAdmin }: { email: string; name: str
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Mon compte"
-        className="flex size-9 items-center justify-center rounded-full bg-brand text-sm font-semibold text-white uppercase hover:bg-brand-600">
-        {label.charAt(0)}
+        className="flex items-center gap-2 text-sm text-fg">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-white uppercase">{label.charAt(0)}</span>
+        {full && <span className="hidden max-w-[220px] truncate sm:inline">{email}</span>}
+        {full && <Icon name="down" size={20} />}
       </button>
       {open && (
-        <div className="absolute right-0 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg" onClick={() => setOpen(false)}>
-          <div className="border-b border-slate-100 px-4 py-3">
+        <div className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-lg border border-line bg-surface text-fg shadow-lg" onClick={() => setOpen(false)}>
+          <div className="border-b border-line px-4 py-3">
             {name && <p className="truncate text-sm font-semibold">{name}</p>}
-            <p className="truncate text-xs text-slate-500">{email}</p>
+            <p className="truncate text-xs text-muted">{email}</p>
           </div>
-          <Link href="/dashboard/compte" className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-slate-50"><Icon name="settings" size={16} />Paramètres du compte</Link>
-          {isAdmin && <Link href="/admin" className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-slate-50"><Icon name="shield" size={16} />Administration</Link>}
-          <form action={logoutAction} className="border-t border-slate-100">
-            <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-red-600 hover:bg-red-50"><Icon name="logout" size={16} />Déconnexion</button>
+          <Link href="/dashboard/compte" className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-raised"><Icon name="settings" size={16} />Paramètres du compte</Link>
+          {isAdmin && <Link href="/admin" className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-raised"><Icon name="shield" size={16} />Administration</Link>}
+          <form action={logoutAction} className="border-t border-line">
+            <button className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-red-600 hover:bg-red-500/10 dark:text-red-400"><Icon name="logout" size={16} />Déconnexion</button>
           </form>
         </div>
       )}

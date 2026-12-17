@@ -12,7 +12,7 @@ export function PricesForm({ rows }: { rows: PriceRow[] }) {
   );
   return (
     <SubmitForm action={adminSetPricesAction} submit="Enregistrer les prix" className="space-y-4">
-      <div className="overflow-x-auto rounded-xl border border-slate-200">
+      <div className="overflow-x-auto rounded-xl border border-line">
         <table className="table-clean [&_td]:whitespace-nowrap">
           <thead><tr><th>Durée</th><th>Prix de l&apos;IP</th><th>Ville au choix</th><th>IP vierge</th><th>Crédits IPRoyal</th></tr></thead>
           <tbody>
@@ -22,13 +22,13 @@ export function PricesForm({ rows }: { rows: PriceRow[] }) {
                 <td>{cell(`plan_${r.days}`, r.price, `Prix ${r.label}`)} F</td>
                 <td>+ {cell(`city_${r.days}`, r.city, `Ville au choix ${r.label}`)} F</td>
                 <td>+ {cell(`clean_${r.days}`, r.clean, `IP vierge ${r.label}`)} F</td>
-                <td className="text-slate-500">{r.usd.toFixed(2)} $</td>
+                <td className="text-muted">{r.usd.toFixed(2)} $</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-slate-500">Montants pour une IP. Le client paie le prix de l&apos;IP, plus les options qu&apos;il coche. Remise automatique : 11 % dès 3 IP, 17 % dès 5 IP, sur le prix de l&apos;IP.</p>
+      <p className="text-xs text-muted">Montants pour une IP. Le client paie le prix de l&apos;IP, plus les options qu&apos;il coche. Remise automatique : 11 % dès 3 IP, 17 % dès 5 IP, sur le prix de l&apos;IP.</p>
     </SubmitForm>
   );
 }

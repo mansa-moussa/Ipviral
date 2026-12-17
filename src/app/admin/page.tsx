@@ -1,7 +1,8 @@
 import { adminCompleteRenewalAction, adminRetryAction, adminSetProxyStatusAction, adminSyncBalancesAction, adminSyncCatalogAction, adminUpdateAccountAction } from "@/app/actions";
 import { AccountForm } from "@/components/AccountForm";
 import { DeliverForm, PricesForm, ReplaceForm } from "@/components/AdminForms";
-import { AppShell } from "@/components/AppShell";
+import { cookies } from "next/headers";
+import { AppShell, type NavItem } from "@/components/AppShell";
 import { OrderStatus } from "@/components/OrderStatus";
 import { Flag, Icon, PageTitle } from "@/components/ui";
 import { Submit } from "@/components/Submit";
@@ -13,7 +14,7 @@ import { db } from "@/lib/db";
 import { cityPrice, cleanPrice, durationLabel, formatFcfa, planPrice } from "@/lib/pricing";
 import { getPrices } from "@/lib/settings";
 
-const ADMIN_NAV = [
+const ADMIN_NAV: NavItem[] = [
   { href: "#apercu", label: "Vue d'ensemble", icon: "grid" },
   { href: "#catalogue", label: "Catalogue IPRoyal", icon: "globe" },
   { href: "#a-traiter", label: "À traiter", icon: "alert" },
@@ -22,11 +23,11 @@ const ADMIN_NAV = [
   { href: "#vip", label: "Attribution VIP", icon: "shield" },
   { href: "#ip", label: "IP des clients", icon: "server" },
   { href: "#commandes", label: "Commandes", icon: "list" },
-] as const satisfies { href: string; label: string; icon: string }[];
+];
 
-const TONE = { ok: "bg-emerald-50 text-emerald-700", warn: "bg-amber-50 text-amber-800", bad: "bg-red-50 text-red-700", off: "bg-slate-100 text-slate-600", info: "bg-brand-50 text-brand" };
+const TONE = { ok: "tone-ok", warn: "tone-warn", bad: "tone-bad", off: "tone-off", info: "tone-info" };
 function Pill({ tone, children }: { tone: keyof typeof TONE; children: React.ReactNode }) {
-  return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${TONE[tone]}`}>{children}</span>;
+  return <span className={`chip ${TONE[tone]}`}>{children}</span>;
 }
 const PROXY_STATUS = { ACTIVE: ["Active", "ok"], SUSPENDED: ["Suspendue", "warn"], EXPIRED: ["Expirée", "off"] } as const;
 const REPLACE_STATUS: Record<string, [string, keyof typeof TONE]> = { DONE: ["Fait", "ok"], PENDING: ["En attente", "warn"], FAILED: ["Échec", "bad"] };
@@ -64,7 +65,7 @@ export default async function Admin() {
   const inStock = cat.countries.filter((c) => c.inStock).length;
 
   return (
-    <AppShell email={me.email} nav={ADMIN_NAV} title="Administration">
+    <AppShell email={me.email} name={me.name ?? null} isAdmin dark={(await cookies()).get("theme")?.value === "dark"} nav={ADMIN_NAV}>
     <div className="space-y-8">
       <PageTitle title="Back-office" sub="Ventes, livraisons, comptes fournisseurs et prix." />
 
@@ -76,7 +77,7 @@ export default async function Admin() {
       </section>
 
       <Section id="catalogue" title="Catalogue IPRoyal" action={<form action={adminSyncCatalogAction}><Submit className="btn-ghost btn-sm"><Icon name="refresh" size={16} />Synchroniser maintenant</Submit></form>}>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-muted">
           {cat.source === "live" ? `Lu chez IPRoyal le ${new Date(cat.fetchedAt).toLocaleString("fr-FR")}, relu automatiquement toutes les 5 minutes.` : "Instantané du 15/12/2026 : ajoutez un compte IPRoyal réel au pool pour la synchronisation en direct."}
           {" "}{inStock} pays en stock sur {cat.countries.length} · durées : {cat.plans.map((p) => `${durationLabel(p.days)} (${p.priceUsd} $)`).join(", ")}.
         </p>
@@ -85,12 +86,12 @@ export default async function Admin() {
       <div id="a-traiter" className="scroll-mt-24 space-y-8">
         {payErrRecent && lastPayErr && (
           <Section title="Dernière erreur de paiement" tone="error">
-            <p className="text-sm text-slate-600">Le {new Date(lastPayErr.at).toLocaleString("fr-FR")}, un paiement n&apos;a pas pu démarrer. Réponse de la passerelle :</p>
-            <pre className="mt-3 whitespace-pre-wrap break-all rounded-lg bg-slate-50 p-3 text-xs text-slate-800">{lastPayErr.message}</pre>
+            <p className="text-sm text-muted">Le {new Date(lastPayErr.at).toLocaleString("fr-FR")}, un paiement n&apos;a pas pu démarrer. Réponse de la passerelle :</p>
+            <pre className="mt-3 whitespace-pre-wrap break-all rounded-lg bg-raised p-3 text-xs text-fg">{lastPayErr.message}</pre>
           </Section>
         )}
         {!payErrRecent && failed.length + pendingReplacements.length + manual.length === 0 && (
-          <Section title="À traiter"><p className="flex items-center gap-2 text-sm text-slate-600"><Icon name="check" size={16} className="text-emerald-600" />Rien à traiter : toutes les commandes payées sont livrées.</p></Section>
+          <Section title="À traiter"><p className="flex items-center gap-2 text-sm text-muted"><Icon name="check" size={16} className="text-emerald-600 dark:text-emerald-400" />Rien à traiter : toutes les commandes payées sont livrées.</p></Section>
         )}
       {failed.length > 0 && (
         <Section title={`Payées mais non livrées (${failed.length})`} tone="error">
@@ -99,20 +100,20 @@ export default async function Admin() {
               <tr key={o.id}>
                 <td>{o.user.email}</td><td>{o.type === "RENEW" ? "Prolongation" : "Achat"} · {o.quantity} × {where(o.city, o.countryCode)} · {durationLabel(o.durationDays)}</td><td>{formatFcfa(o.amountFcfa)}</td>
                 <td>{o.fulfillmentTries}</td>
-                <td className="max-w-xs truncate text-red-700" title={o.fulfillmentError ?? ""}>{o.fulfillment === "PROVIDER_PENDING" ? `En attente chez le fournisseur (${o.providerOrderRef})` : o.fulfillmentError ?? o.fulfillment}</td>
+                <td className="max-w-xs truncate text-red-700 dark:text-red-400" title={o.fulfillmentError ?? ""}>{o.fulfillment === "PROVIDER_PENDING" ? `En attente chez le fournisseur (${o.providerOrderRef})` : o.fulfillmentError ?? o.fulfillment}</td>
                 <td><form action={adminRetryAction}><input type="hidden" name="orderId" value={o.id} /><Submit className="btn-ghost btn-sm">Relancer</Submit></form></td>
               </tr>
             ))}
           </Table>
-          <p className="mt-3 text-xs text-slate-500">Si l&apos;erreur dit « Vérifier dans IPRoyal », regardez d&apos;abord si la commande existe chez eux avant de relancer : sinon l&apos;IP serait achetée deux fois.</p>
+          <p className="mt-3 text-xs text-muted">Si l&apos;erreur dit « Vérifier dans IPRoyal », regardez d&apos;abord si la commande existe chez eux avant de relancer : sinon l&apos;IP serait achetée deux fois.</p>
         </Section>
       )}
 
       {pendingReplacements.length > 0 && (
         <Section title={`Remplacements à faire (${pendingReplacements.length})`} tone="warn">
-          <p className="text-sm text-slate-600">IPRoyal ne remplace pas par l&apos;API : demandez une nouvelle IP à leur support, puis saisissez-la ici. Le client la reçoit par email.</p>
+          <p className="text-sm text-muted">IPRoyal ne remplace pas par l&apos;API : demandez une nouvelle IP à leur support, puis saisissez-la ici. Le client la reçoit par email.</p>
           {pendingReplacements.map((r) => (
-            <div key={r.id} className="space-y-3 rounded-xl border border-slate-200 p-4">
+            <div key={r.id} className="space-y-3 rounded-lg border border-line p-4">
               <p className="text-sm"><b>{r.user.email}</b> · IP {r.oldIp} · commande fournisseur {r.proxy.externalOrderId} · motif : {r.reason || "aucun"} · {r.createdAt.toLocaleString("fr-FR")}</p>
               <ReplaceForm requestId={r.id} />
             </div>
@@ -122,9 +123,9 @@ export default async function Admin() {
 
       {manual.length > 0 && (
         <Section title={`Livraisons manuelles à faire (${manual.length})`} tone="warn">
-          <p className="text-sm text-slate-600">IP vierges (0 % Fraud Score) et IP manuelles : achetez chez le fournisseur secondaire puis saisissez les identifiants. Le client est livré par email automatiquement.</p>
+          <p className="text-sm text-muted">IP vierges (0 % Fraud Score) et IP manuelles : achetez chez le fournisseur secondaire puis saisissez les identifiants. Le client est livré par email automatiquement.</p>
           {manual.map((o) => (
-            <div key={o.id} className="space-y-3 rounded-xl border border-slate-200 p-4">
+            <div key={o.id} className="space-y-3 rounded-lg border border-line p-4">
               <p className="text-sm">
                 <b>{o.user.email}</b> · {o.type === "NEW" ? `${o._count.proxies}/${o.quantity} IP vierge(s) livrée(s)` : `prolongation de ${o.targetProxy?.ipAddress}`} ·{" "}
                 {o.city ? `${o.city}, ` : "ville au hasard, "}{countryName(o.countryCode)} · {durationLabel(o.durationDays)} · {formatFcfa(o.amountFcfa)} · payée le {o.paidAt?.toLocaleString("fr-FR")}
@@ -145,7 +146,7 @@ export default async function Admin() {
       </Section>
 
       <Section id="fournisseurs" title="Comptes fournisseurs" action={<form action={adminSyncBalancesAction}><Submit className="btn-ghost btn-sm"><Icon name="refresh" size={16} />Synchroniser les soldes</Submit></form>}>
-        <p className="text-sm text-slate-600">Chaque commande est achetée sur le premier compte actif (priorité, puis crédits qui expirent le plus tôt). S&apos;il n&apos;a plus assez de solde, le site passe au suivant, puis à ProxyWing. Une prolongation se fait toujours sur le compte d&apos;origine de l&apos;IP.</p>
+        <p className="text-sm text-muted">Chaque commande est achetée sur le premier compte actif (priorité, puis crédits qui expirent le plus tôt). S&apos;il n&apos;a plus assez de solde, le site passe au suivant, puis à ProxyWing. Une prolongation se fait toujours sur le compte d&apos;origine de l&apos;IP.</p>
         <Table head={["Priorité", "Compte", "Solde", "Crédits valables jusqu'au", "IP actives", "Statut", "Synchro", ""]}>
           {accounts.map((a) => {
             const low = Number(a.balanceUsd) < Number(a.lowBalanceUsd);
@@ -158,18 +159,18 @@ export default async function Admin() {
                     <Submit className="btn-ghost btn-sm">OK</Submit>
                   </form>
                 </td>
-                <td><b>{a.label}</b><br /><span className="text-xs text-slate-500">{a.provider}</span></td>
-                <td className={low ? "font-semibold text-amber-700" : ""}>{Number(a.balanceUsd).toFixed(2)} $</td>
+                <td><b>{a.label}</b><br /><span className="text-xs text-muted">{a.provider}</span></td>
+                <td className={low ? "font-semibold text-amber-700 dark:text-amber-300" : ""}>{Number(a.balanceUsd).toFixed(2)} $</td>
                 <td>
                   <form action={adminUpdateAccountAction} className="flex items-center gap-1">
                     <input type="hidden" name="id" value={a.id} /><input type="hidden" name="op" value="expiry" />
-                    <input name="creditsExpireAt" type="date" defaultValue={a.creditsExpireAt?.toISOString().slice(0, 10) ?? ""} className={`input h-9 w-40 ${a.creditsExpireAt && a.creditsExpireAt.getTime() - Date.now() < 30 * 86_400_000 ? "border-amber-400 text-amber-800" : ""}`} />
+                    <input name="creditsExpireAt" type="date" defaultValue={a.creditsExpireAt?.toISOString().slice(0, 10) ?? ""} className={`input h-9 w-40 ${a.creditsExpireAt && a.creditsExpireAt.getTime() - Date.now() < 30 * 86_400_000 ? "border-amber-500 text-amber-800 dark:text-amber-300" : ""}`} />
                     <Submit className="btn-ghost btn-sm">OK</Submit>
                   </form>
                 </td>
                 <td>{a._count.proxies}</td>
                 <td title={a.disabledReason ?? ""}>{a.isActive ? <Pill tone="ok">Actif</Pill> : <Pill tone="bad">Inactif{a.disabledReason && ` : ${a.disabledReason}`}</Pill>}</td>
-                <td className="text-xs text-slate-500">{a.lastSyncedAt?.toLocaleString("fr-FR") ?? "jamais"}</td>
+                <td className="text-xs text-muted">{a.lastSyncedAt?.toLocaleString("fr-FR") ?? "jamais"}</td>
                 <td>
                   <form action={adminUpdateAccountAction}>
                     <input type="hidden" name="id" value={a.id} /><input type="hidden" name="op" value="toggle" />
@@ -180,8 +181,8 @@ export default async function Admin() {
             );
           })}
         </Table>
-        {accounts.length === 0 && <p className="text-sm text-red-700">Aucun compte : aucune commande ne pourra être livrée.</p>}
-        <details className="rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer text-sm font-semibold">Ajouter des comptes</summary><div className="mt-4"><AccountForm /></div></details>
+        {accounts.length === 0 && <p className="text-sm text-red-700 dark:text-red-400">Aucun compte : aucune commande ne pourra être livrée.</p>}
+        <details className="rounded-lg border border-line p-4"><summary className="cursor-pointer text-sm font-semibold">Ajouter des comptes</summary><div className="mt-4"><AccountForm /></div></details>
       </Section>
 
       <Section id="vip" title="Attribution manuelle, IP vierge 0 % Fraud Score">
@@ -227,11 +228,11 @@ export default async function Admin() {
 }
 
 function Section({ id, title, action, tone, children }: { id?: string; title: string; action?: React.ReactNode; tone?: "warn" | "error"; children: React.ReactNode }) {
-  const border = tone === "error" ? "border-red-300" : tone === "warn" ? "border-amber-300" : "border-slate-200";
+  const border = tone === "error" ? "border border-red-500/60" : tone === "warn" ? "border border-amber-500/60" : "";
   return (
-    <section id={id} className={`scroll-mt-24 space-y-4 rounded-2xl border bg-white p-6 ${border}`}>
+    <section id={id} className={`panel scroll-mt-24 space-y-4 ${border}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className={`font-semibold ${tone === "error" ? "text-red-700" : tone === "warn" ? "text-amber-800" : ""}`}>{title}</h2>
+        <h2 className={`section-title ${tone === "error" ? "!text-red-600 dark:!text-red-400" : tone === "warn" ? "!text-amber-700 dark:!text-amber-300" : ""}`}>{title}</h2>
         {action}
       </div>
       {children}
@@ -241,17 +242,17 @@ function Section({ id, title, action, tone, children }: { id?: string; title: st
 
 function Kpi({ k, v, s, warn }: { k: string; v: string; s?: string; warn?: boolean }) {
   return (
-    <div className={`card ${warn ? "border-amber-300" : ""}`}>
-      <p className="text-sm text-slate-500">{k}</p>
-      <p className="mt-1 text-2xl font-bold tracking-tight">{v}</p>
-      {s && <p className="mt-1 text-xs text-slate-500">{s}</p>}
+    <div className={`panel ${warn ? "border border-amber-500/60" : ""}`}>
+      <p className="text-sm text-muted">{k}</p>
+      <p className="mt-1 page-title">{v}</p>
+      {s && <p className="mt-1 text-xs text-muted">{s}</p>}
     </div>
   );
 }
 
 function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200">
+    <div className="overflow-x-auto rounded-lg border border-line">
       <table className="table-clean [&_td]:whitespace-nowrap">
         <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{children}</tbody>

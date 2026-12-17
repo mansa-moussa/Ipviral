@@ -1,5 +1,4 @@
 import { OrderConfigurator } from "@/components/OrderConfigurator";
-import { PageTitle } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { findCity, findCountry, findPlan, MAX_QTY } from "@/lib/catalog";
 import { getCatalog } from "@/lib/catalog-server";
@@ -20,11 +19,7 @@ export default async function Buy({ searchParams }: { searchParams: Promise<Reco
     quantity: Math.min(MAX_QTY, Math.max(1, Math.round(Number(sp.quantity)) || 1)),
     days: findPlan(cat, days) ? days : (findPlan(cat, 30)?.days ?? cat.plans[0].days),
     clean: sp.clean === "1",
+    pickCountry: !wanted,
   };
-  return (
-    <div className="space-y-6">
-      <PageTitle title="Acheter des proxies ISP" sub="IP fixes dédiées · HTTP et SOCKS5 · bande passante illimitée · remplacement gratuit 24 h" />
-      <OrderConfigurator countries={cat.countries} plans={cat.plans} prices={prices} init={init} />
-    </div>
-  );
+  return <OrderConfigurator countries={cat.countries} plans={cat.plans} prices={prices} init={init} />;
 }

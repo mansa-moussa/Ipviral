@@ -16,8 +16,8 @@ export function SubmitForm({ action, children, submit, className, confirm: confi
     <form action={run} className={className} onSubmit={(e) => { if (confirmMsg && !window.confirm(confirmMsg)) e.preventDefault(); }}>
       {children}
       <Submit className={submitClassName}>{submit}</Submit>
-      {state?.error && <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{state.error}</p>}
-      {state?.ok && <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{state.ok}</p>}
+      {state?.error && <p className="mt-3 rounded-lg border border-red-500/60 bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-400">{state.error}</p>}
+      {state?.ok && <p className="mt-3 rounded-lg border border-emerald-500/60 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400">{state.ok}</p>}
     </form>
   );
 }

@@ -1,41 +1,39 @@
-import Link from "next/link";
-import { OrderStatus } from "@/components/OrderStatus";
-import { PageTitle } from "@/components/ui";
+import { OrdersPanel } from "@/components/OrdersPanel";
 import { requireUser } from "@/lib/auth";
 import { countryName } from "@/lib/countries";
 import { db } from "@/lib/db";
 import { durationLabel, formatFcfa } from "@/lib/pricing";
+import { orderStatus } from "@/components/OrderStatus";
 
 export const dynamic = "force-dynamic";
 
+/** Mes commandes, sur le modèle de « My Orders » d'IPRoyal : recherche, puis une ligne par produit qui se déplie. */
 export default async function Orders() {
   const user = await requireUser("/dashboard/orders");
-  const orders = await db.order.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" } });
+  const [orders, active] = await Promise.all([
+    db.order.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      include: { proxies: { select: { ipAddress: true } }, targetProxy: { select: { ipAddress: true } } },
+    }),
+    db.proxy.count({ where: { userId: user.id, status: "ACTIVE" } }),
+  ]);
+  const rows = orders.map((o) => ({
+    id: o.id,
+    number: o.id.slice(-6).toUpperCase(),
+    date: o.createdAt.toLocaleDateString("fr-FR"),
+    code: o.countryCode,
+    place: `${o.city ? `${o.city}, ` : ""}${countryName(o.countryCode)}`,
+    product: o.type === "RENEW" ? "Prolongation" : `${o.quantity} IP${o.cleanIp ? " vierge" : ""}`,
+    ips: (o.type === "RENEW" ? [o.targetProxy?.ipAddress] : o.proxies.map((p) => p.ipAddress)).filter((x): x is string => !!x),
+    duration: durationLabel(o.durationDays),
+    amount: formatFcfa(o.amountFcfa),
+    status: orderStatus(o),
+  }));
   return (
     <div className="space-y-6">
-      <PageTitle title="Mes commandes" />
-      {orders.length === 0 ? (
-        <div className="card text-center text-sm text-slate-500">Aucune commande. <Link href="/dashboard/buy" className="font-medium text-brand">Acheter des proxies</Link></div>
-      ) : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200">
-          <table className="table-clean min-w-[680px]">
-            <thead><tr><th>Commande</th><th>Produit</th><th>Localisation</th><th>Durée</th><th>Montant</th><th>Statut</th><th /></tr></thead>
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o.id} className="hover:bg-slate-50">
-                  <td className="font-mono text-xs text-slate-500">#{o.id.slice(-6).toUpperCase()}<br />{o.createdAt.toLocaleDateString("fr-FR")}</td>
-                  <td>{o.type === "RENEW" ? "Prolongation" : `${o.quantity} × ISP ${o.cleanIp ? "vierge" : "statique"}`}</td>
-                  <td className="whitespace-nowrap">{o.city ? `${o.city}, ` : ""}{countryName(o.countryCode)}</td>
-                  <td className="whitespace-nowrap">{durationLabel(o.durationDays)}</td>
-                  <td className="whitespace-nowrap">{formatFcfa(o.amountFcfa)}</td>
-                  <td><OrderStatus o={o} /></td>
-                  <td><Link href={`/dashboard/orders/${o.id}`} className="font-medium text-brand">Détails</Link></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <h1 className="page-title">Mes commandes</h1>
+      <OrdersPanel rows={rows} active={active} />
     </div>
   );
 }

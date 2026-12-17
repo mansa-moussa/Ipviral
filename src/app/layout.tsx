@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Be_Vietnam_Pro } from "next/font/google";
 import Link from "next/link";
 import { after } from "next/server";
 import NextTopLoader from "nextjs-toploader";
 import { AccountMenu } from "@/components/AccountMenu";
+import { SiteChrome } from "@/components/SiteChrome";
 import { Logo } from "@/components/ui";
 import { currentUser } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
@@ -12,7 +13,8 @@ import { isDemo } from "@/lib/env";
 import "flag-icons/css/flag-icons.min.css";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+// Police du tableau de bord IPRoyal.
+const font = Be_Vietnam_Pro({ subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700", "800"], variable: "--font-bvp", display: "swap" });
 
 export const metadata: Metadata = {
   title: `${BRAND} | Le proxy des créateurs de contenu`,
@@ -24,7 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const user = await currentUser();
   after(() => maybeRunDailyJobs().catch((e) => console.error(e)));
   return (
-    <html lang="fr" className={inter.variable}>
+    <html lang="fr" className={font.variable}>
       <body className="flex min-h-dvh flex-col">
         <NextTopLoader color="#0A55FF" height={3} showSpinner={false} shadow={false} />
         {isDemo() && (
@@ -32,6 +34,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             Mode démo : paiements et proxies simulés, aucun débit réel.
           </div>
         )}
+        <SiteChrome
+          header={
         <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-md backdrop-saturate-150">
           <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
             <Logo href={user ? "/dashboard" : "/"} />
@@ -58,7 +62,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           </nav>
         </header>
-        <main className="flex-1">{children}</main>
+          }
+          footer={
         <footer className="border-t border-slate-200">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-5 py-10 text-sm text-slate-500">
             <Logo className="text-lg" />
@@ -70,6 +75,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <span>© {new Date().getFullYear()} {BRAND}</span>
           </div>
         </footer>
+          }
+        >
+          {children}
+        </SiteChrome>
       </body>
     </html>
   );

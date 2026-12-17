@@ -23,12 +23,12 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
 
   return (
     <div className="space-y-6">
-      <Link href="/dashboard/orders" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-ink"><Icon name="back" size={16} />Mes commandes</Link>
+      <Link href="/dashboard/orders" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg"><Icon name="back" size={16} />Mes commandes</Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">Commande #{order.id.slice(-6).toUpperCase()}</h1>
+        <h1 className="page-title">Commande #{order.id.slice(-6).toUpperCase()}</h1>
         <OrderStatus o={order} />
       </div>
-      <div className="card grid gap-5 text-sm sm:grid-cols-4">
+      <div className="panel grid gap-5 text-sm sm:grid-cols-4">
         <Info k="Produit" v={order.type === "RENEW" ? "Prolongation d'IP" : `${order.quantity} × proxy ISP${order.cleanIp ? " vierge" : ""}`} />
         <Info k="Localisation" v={`${order.city ? `${order.city}, ` : ""}${countryName(order.countryCode)}`} />
         <Info k="Durée" v={durationLabel(order.durationDays)} />
@@ -44,8 +44,8 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
         </Notice>
       )}
       {proxies.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="font-semibold">Proxies de la commande</h2>
+        <section className="panel space-y-5">
+          <h2 className="section-title">Proxies de la commande</h2>
           <ProxyList proxies={toProxyRows(proxies, prices, cat.plans)} />
         </section>
       )}
@@ -54,5 +54,5 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
 }
 
 function Info({ k, v }: { k: string; v: string }) {
-  return <div><p className="text-slate-500">{k}</p><p className="mt-0.5 font-medium">{v}</p></div>;
+  return <div><p className="text-muted">{k}</p><p className="mt-0.5 font-medium">{v}</p></div>;
 }

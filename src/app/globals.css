@@ -1,27 +1,89 @@
 @import "tailwindcss";
 
-/* Charte IPviral : fond blanc, bleu du logo (IP) pour l'action, bleu nuit (VIRAL) pour le texte. */
+/* Le mode sombre suit la classe .dark posée sur l'espace client (bouton lune), pas le réglage du système. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Charte IPviral : « IP » bleu #0A55FF, « VIRAL » bleu nuit #0F172A. Police et gabarits repris d'IPRoyal. */
 @theme {
   --color-brand: #0a55ff;
   --color-brand-600: #0844cc;
   --color-brand-50: #eef3ff;
   --color-ink: #0f172a;
-  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: var(--font-bvp), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-:root { color-scheme: light; }
-body { @apply bg-white text-ink antialiased; }
+/* Couleurs de l'espace client. Mode sombre : gris mesurés sur le tableau de bord IPRoyal. */
+@theme inline {
+  --color-page: var(--c-page);
+  --color-surface: var(--c-surface);
+  --color-raised: var(--c-raised);
+  --color-inner: var(--c-inner);
+  --color-line: var(--c-line);
+  --color-fg: var(--c-fg);
+  --color-muted: var(--c-muted);
+  --color-faint: var(--c-faint);
+  --color-accent: var(--c-accent);
+  --color-cta: var(--c-cta);
+  --color-cta-hover: var(--c-cta-hover);
+}
 
-@utility btn { @apply inline-flex h-11 items-center justify-center gap-2 rounded-[10px] px-5 text-[15px] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
-@utility btn-primary { @apply btn bg-brand text-white hover:bg-brand-600; }
-@utility btn-ghost { @apply btn border border-slate-200 bg-white text-ink hover:bg-slate-50; }
-@utility btn-sm { @apply h-9 px-3.5 text-sm; }
+:root {
+  color-scheme: light;
+  --c-page: #f3f5f8;
+  --c-surface: #ffffff;
+  --c-raised: #eef1f5;
+  --c-inner: #f2f6ff;
+  --c-line: #dde2e9;
+  --c-fg: #0f172a;
+  --c-muted: #64748b;
+  --c-faint: #a3afc0;
+  --c-accent: #0a55ff;
+  --c-cta: #0a55ff;
+  --c-cta-hover: #0844cc;
+}
+.dark {
+  color-scheme: dark;
+  --c-page: #1c1c1c;
+  --c-surface: #232323;
+  --c-raised: #272727;
+  --c-inner: #262b33;
+  --c-line: #484848;
+  --c-fg: #e1e1e1;
+  --c-muted: #7b7b7b;
+  --c-faint: #525252;
+  --c-accent: #6e9bff;
+  --c-cta: #0a55ff;
+  --c-cta-hover: #2e6bff;
+}
+
+body { @apply bg-white text-ink antialiased; letter-spacing: 0.02em; }
+
+@utility btn { @apply inline-flex h-10 items-center justify-center gap-2.5 rounded-lg px-4 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-cta text-white hover:bg-cta-hover; }
+@utility btn-ghost { @apply btn border border-line bg-transparent text-fg hover:bg-raised; }
+@utility btn-outline { @apply btn border border-accent bg-transparent text-fg hover:bg-raised; }
+@utility btn-sm { @apply h-8 rounded px-3 text-xs; }
+@utility btn-lg { @apply h-12 px-6 text-base; }
+@utility input { @apply h-10 w-full rounded-lg border border-line bg-transparent px-4 text-sm text-fg outline-none transition placeholder:text-faint focus:border-accent; }
+@utility label { @apply mb-1.5 block text-xs font-medium text-fg; }
+@utility link { @apply text-accent underline-offset-2 hover:underline; }
+
+/* Gabarits du tableau de bord (copie d'IPRoyal) */
+@utility panel { @apply rounded-xl bg-surface p-5; }
+@utility page-title { @apply text-[32px] leading-[42px] font-medium tracking-normal; }
+@utility section-title { @apply text-sm font-medium text-accent uppercase; }
+@utility pill { @apply inline-flex h-8 items-center justify-center rounded-full bg-raised px-5 text-sm whitespace-nowrap text-muted; }
+@utility chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap; }
+@utility tone-ok { @apply bg-emerald-500/15 text-emerald-700 dark:text-emerald-400; }
+@utility tone-warn { @apply bg-amber-500/15 text-amber-800 dark:text-amber-300; }
+@utility tone-bad { @apply bg-red-500/15 text-red-700 dark:text-red-400; }
+@utility tone-off { @apply bg-raised text-muted; }
+@utility tone-info { @apply bg-cta/15 text-accent; }
+
+/* Pages publiques (accueil, pays, CGU) : inchangées pour l'instant. */
 @utility card { @apply rounded-2xl border border-slate-200 bg-white p-6; }
-@utility input { @apply h-11 w-full rounded-[10px] border border-slate-300 bg-white px-3.5 text-[15px] text-ink outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-4 focus:ring-brand/10; }
-@utility label { @apply mb-1.5 block text-sm font-medium text-slate-700; }
 @utility eyebrow { @apply inline-block rounded-full bg-brand-50 px-3 py-1.5 text-[13px] font-semibold text-brand; }
 @utility muted { @apply text-slate-500; }
 @utility code-badge { @apply inline-flex h-7 w-10 items-center justify-center rounded-md bg-ink text-xs font-bold tracking-wider text-white; }
 
-/* Tableaux sobres (admin, commandes) */
-@utility table-clean { @apply w-full text-left text-sm [&_td]:border-t [&_td]:border-slate-100 [&_td]:px-4 [&_td]:py-3 [&_th]:bg-slate-50 [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_th]:font-semibold [&_th]:tracking-wide [&_th]:text-slate-500 [&_th]:uppercase; }
+@utility table-clean { @apply w-full text-left text-sm [&_td]:border-t [&_td]:border-line [&_td]:px-4 [&_td]:py-3 [&_th]:bg-raised [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted; }

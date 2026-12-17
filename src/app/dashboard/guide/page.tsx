@@ -11,7 +11,7 @@ export default async function Guide() {
       <PageTitle title="Guide de démarrage" sub="Connecter votre IP en quelques minutes, sur téléphone ou sur PC." />
 
       <Block id="identifiants" n={1} title="Récupérez vos identifiants">
-        <p>Ouvrez <Link href="/dashboard/proxies" className="font-medium text-brand">Mes proxies</Link>. Chaque IP affiche quatre informations : l&apos;adresse IP, le port, l&apos;utilisateur et le mot de passe.</p>
+        <p>Ouvrez <Link href="/dashboard/proxies" className="link">ISP statiques</Link>. Chaque IP affiche quatre informations : l&apos;adresse IP, le port, l&apos;utilisateur et le mot de passe.</p>
         <p>Le bouton « Copier » donne tout d&apos;un coup au format <Code>ip:port:utilisateur:motdepasse</Code>. Choisissez HTTP ou SOCKS5 en haut de la page : le port change selon le protocole.</p>
       </Block>
 
@@ -45,7 +45,7 @@ export default async function Guide() {
       </Block>
 
       <Block id="probleme" n={5} title="Un problème avec votre IP ?">
-        <p>Pendant les 24 heures qui suivent l&apos;achat, le bouton « Remplacer l&apos;IP » de <Link href="/dashboard/proxies" className="font-medium text-brand">Mes proxies</Link> vous donne une nouvelle IP gratuitement, une fois par commande.</p>
+        <p>Pendant les 24 heures qui suivent l&apos;achat, le bouton « Remplacer l&apos;IP » de <Link href="/dashboard/proxies" className="link">ISP statiques</Link> vous donne une nouvelle IP gratuitement, une fois par commande.</p>
       </Block>
     </div>
   );
@@ -53,9 +53,9 @@ export default async function Guide() {
 
 function Block({ id, n, title, children }: { id: string; n: number; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="card scroll-mt-24 space-y-3 text-[15px] leading-relaxed text-slate-700">
-      <h2 className="flex items-center gap-3 font-semibold text-ink">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-xs font-bold text-white">{n}</span>{title}
+    <section id={id} className="panel scroll-mt-24 space-y-3 text-[15px] leading-relaxed text-fg">
+      <h2 className="flex items-center gap-3 font-semibold text-fg">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-cta text-xs font-bold text-white">{n}</span>{title}
       </h2>
       {children}
     </section>
@@ -67,5 +67,5 @@ function Steps({ items }: { items: string[] }) {
 }
 
 function Code({ children }: { children: React.ReactNode }) {
-  return <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[13px]">{children}</code>;
+  return <code className="rounded bg-raised px-1.5 py-0.5 font-mono text-[13px]">{children}</code>;
 }
