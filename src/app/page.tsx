@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Flag, Icon } from "@/components/ui";
 import { ProofGallery } from "@/components/ProofGallery";
 import { getCatalog } from "@/lib/catalog-server";
-import { durationLabel, formatFcfa, optionFee, planPrice, quote } from "@/lib/pricing";
+import { cityPrice, cleanPrice, durationLabel, formatFcfa, planPrice, quote } from "@/lib/pricing";
 import { getPrices } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -158,7 +158,7 @@ export default async function Home() {
           </div>
 
           <p className="mt-6 text-center text-sm text-slate-500">
-            En option : ville au choix +{formatFcfa(optionFee(prices.city, 30))} par mois, IP vierge 0 % Fraud Score +{formatFcfa(optionFee(prices.clean, 30))} par mois.
+            En option, pour 1 mois : ville au choix +{formatFcfa(cityPrice(prices, month?.days ?? 30))}, IP vierge 0 % Fraud Score +{formatFcfa(cleanPrice(prices, month?.days ?? 30))}.
             {month && <> Remise automatique : 3 IP pour {formatFcfa(quote(3, month.days, {}, prices).total)}, 5 IP pour {formatFcfa(quote(5, month.days, {}, prices).total)}.</>}
           </p>
 

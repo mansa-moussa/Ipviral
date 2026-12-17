@@ -71,7 +71,7 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
       {proxies.map((p) => {
         const soon = p.status === "ACTIVE" && p.daysLeft <= 3;
         return (
-          <div key={p.id} className={`card space-y-4 ${p.status !== "ACTIVE" ? "opacity-60" : ""}`}>
+          <div key={p.id} id={p.id} className={`card scroll-mt-24 space-y-4 ${p.status !== "ACTIVE" ? "opacity-60" : ""}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <Flag code={p.code} />

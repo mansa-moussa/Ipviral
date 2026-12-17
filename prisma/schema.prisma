@@ -157,6 +157,8 @@ model ProviderAccount {
   label              String       @unique // ex: "IPRoyal-01", "ProxyWing-Main"
   provider           ProviderKind
   apiKeyEnc          String       // clé API chiffrée (AES-256-GCM)
+  apiKeyHash         String?      @unique // empreinte SHA-256 de la clé : empêche d'ajouter deux fois le même compte
+  creditsExpireAt    DateTime?    // date de fin de validité des crédits (ex. 1 an après le crédit)
   balanceUsd         Decimal      @db.Decimal(10, 2) // solde estimé, resynchronisé par le CRON
   costPerIpMonthUsd  Decimal      @db.Decimal(10, 2) // coût estimé d'1 IP / 1 mois, sert à réserver le solde
   lowBalanceUsd      Decimal      @default(5) @db.Decimal(10, 2) // seuil d'alerte

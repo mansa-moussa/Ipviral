@@ -3,22 +3,32 @@
 import { adminCompleteReplacementAction, adminDeliverManualAction, adminSetPricesAction } from "@/app/actions";
 import { SubmitForm } from "./SubmitForm";
 
-export function PricesForm({ plans, city, clean }: { plans: { days: number; label: string; price: number; usd: number }[]; city: number; clean: number }) {
+type PriceRow = { days: number; label: string; price: number; city: number; clean: number; usd: number };
+
+/** Un tableau simple : une ligne par durée, chaque case est le montant en FCFA pour une IP. */
+export function PricesForm({ rows }: { rows: PriceRow[] }) {
+  const cell = (name: string, value: number, label: string) => (
+    <input name={name} aria-label={label} type="number" min={0} step={50} defaultValue={value} className="input h-10 w-28" />
+  );
   return (
     <SubmitForm action={adminSetPricesAction} submit="Enregistrer les prix" className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {plans.map((p) => (
-          <div key={p.days}>
-            <label className="label" htmlFor={`plan-${p.days}`}>{p.label} (F / IP)</label>
-            <input id={`plan-${p.days}`} name={`plan_${p.days}`} type="number" min={0} step={50} defaultValue={p.price} className="input" />
-            <p className="mt-1 text-xs text-slate-500">IPRoyal : {p.usd.toFixed(2)} $</p>
-          </div>
-        ))}
+      <div className="overflow-x-auto rounded-xl border border-slate-200">
+        <table className="table-clean [&_td]:whitespace-nowrap">
+          <thead><tr><th>Durée</th><th>Prix de l&apos;IP</th><th>Ville au choix</th><th>IP vierge</th><th>Crédits IPRoyal</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.days}>
+                <td className="font-semibold">{r.label}</td>
+                <td>{cell(`plan_${r.days}`, r.price, `Prix ${r.label}`)} F</td>
+                <td>+ {cell(`city_${r.days}`, r.city, `Ville au choix ${r.label}`)} F</td>
+                <td>+ {cell(`clean_${r.days}`, r.clean, `IP vierge ${r.label}`)} F</td>
+                <td className="text-slate-500">{r.usd.toFixed(2)} $</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div><label className="label" htmlFor="s-city">Choix de la ville (F / IP / 30 jours)</label><input id="s-city" name="city" type="number" min={0} step={50} defaultValue={city} className="input" /></div>
-        <div><label className="label" htmlFor="s-clean">IP vierge 0 % Fraud Score (F / IP / 30 jours)</label><input id="s-clean" name="clean" type="number" min={0} step={50} defaultValue={clean} className="input" /></div>
-      </div>
+      <p className="text-xs text-slate-500">Montants pour une IP. Le client paie le prix de l&apos;IP, plus les options qu&apos;il coche. Remise automatique : 11 % dès 3 IP, 17 % dès 5 IP, sur le prix de l&apos;IP.</p>
     </SubmitForm>
   );
 }

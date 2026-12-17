@@ -5,7 +5,9 @@ import { checkoutAction } from "@/app/actions";
 import type { Country, Plan } from "@/lib/catalog";
 import { MAX_QTY } from "@/lib/catalog";
 import { Flag } from "./ui";
-import { durationLabel, formatFcfa, optionFee, planPrice, quote, type Prices } from "@/lib/pricing";
+import { cityPrice, cleanPrice, durationLabel, formatFcfa, planPrice, quote, type Prices } from "@/lib/pricing";
+
+const PACKS = [1, 3, 5, 10];
 
 export type BuyInit = { country: string; city: string; quantity: number; days: number; clean: boolean };
 
@@ -19,7 +21,6 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
   const [clean, setClean] = useState(init.clean);
   const c = countries.find((x) => x.code === countryCode) ?? countries[0];
   const q = quote(qty, days, { city: !!city, clean }, prices);
-  const monthly = plans.find((p) => p.days === 30);
   const soldOut = !c.inStock && !clean;
 
   return (
@@ -31,10 +32,40 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
       <input type="hidden" name="clean" value={clean ? "1" : ""} />
 
       <div className="space-y-4">
-        <Step n={1} title="Type de proxy">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Choice active={!clean} onClick={() => setClean(false)} title="ISP statique" sub="Livraison en 2 minutes · remplacement 24 h" />
-            <Choice active={clean} onClick={() => setClean(true)} title="ISP vierge, 0 % Fraud Score" sub={`+${formatFcfa(optionFee(prices.clean, 30))} / IP / mois · livraison sous 24 h`} />
+        <Step n={1} title="Durée et nombre d&apos;IP">
+          <div role="tablist" aria-label="Durée" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:grid-cols-4">
+            {plans.map((p) => (
+              <button key={p.id} type="button" role="tab" aria-selected={days === p.days} onClick={() => setDays(p.days)}
+                className={`rounded-lg px-3 py-2.5 text-sm font-semibold transition ${days === p.days ? "bg-white text-brand shadow-sm" : "text-slate-600 hover:text-ink"}`}>
+                {durationLabel(p.days)}
+              </button>
+            ))}
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            {PACKS.map((n) => {
+              const pq = quote(n, days, {}, prices);
+              const off = Math.round((pq.discount / pq.subtotal) * 100);
+              return (
+                <button key={n} type="button" onClick={() => setQty(n)} aria-pressed={qty === n}
+                  className={`relative rounded-xl border p-4 text-center transition ${qty === n ? "border-brand bg-brand-50 ring-1 ring-brand" : "border-slate-200 hover:border-slate-300"}`}>
+                  {n === 5 && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-white">Le plus choisi</span>}
+                  <span className="block text-2xl font-bold">{n}</span>
+                  <span className="block text-sm font-medium text-slate-600">IP</span>
+                  <span className="mt-2 block text-[13px] text-slate-500">{formatFcfa(pq.perIp)} / IP</span>
+                  <span className={`block h-4 text-xs font-semibold ${off ? "text-brand" : "text-transparent"}`}>{off ? `${off} % de remise` : "."}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4">
+            <span className="text-sm text-slate-600">Autre quantité</span>
+            <div className="inline-flex items-center rounded-[10px] border border-slate-300">
+              <button type="button" aria-label="Moins" className="h-10 w-10 text-lg text-slate-600 hover:bg-slate-50" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
+              <input type="number" min={1} max={MAX_QTY} value={qty} aria-label="Quantité" className="h-10 w-14 border-x border-slate-300 text-center text-[15px] outline-none"
+                onChange={(e) => setQty(Math.min(MAX_QTY, Math.max(1, Math.round(+e.target.value) || 1)))} />
+              <button type="button" aria-label="Plus" className="h-10 w-10 text-lg text-slate-600 hover:bg-slate-50" onClick={() => setQty(Math.min(MAX_QTY, qty + 1))}>+</button>
+            </div>
+            <span className="text-[13px] text-slate-500">jusqu&apos;à {MAX_QTY} IP par commande</span>
           </div>
         </Step>
 
@@ -57,33 +88,16 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
               </select>
             </div>
           </div>
-          <p className="mt-2.5 text-[13px] text-slate-500">Ville précise : +{formatFcfa(optionFee(prices.city, 30))} par IP et par mois. Stock en direct.</p>
+          <p className="mt-2.5 text-[13px] text-slate-500">Ville précise : +{formatFcfa(cityPrice(prices, days))} par IP pour {durationLabel(days)}. Stock en direct.</p>
         </Step>
 
-        <Step n={3} title="Quantité">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex items-center rounded-[10px] border border-slate-300">
-              <button type="button" aria-label="Moins" className="h-11 w-11 text-lg text-slate-600 hover:bg-slate-50" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
-              <input type="number" min={1} max={MAX_QTY} value={qty} aria-label="Quantité" className="h-11 w-14 border-x border-slate-300 text-center text-[15px] outline-none"
-                onChange={(e) => setQty(Math.min(MAX_QTY, Math.max(1, Math.round(+e.target.value) || 1)))} />
-              <button type="button" aria-label="Plus" className="h-11 w-11 text-lg text-slate-600 hover:bg-slate-50" onClick={() => setQty(Math.min(MAX_QTY, qty + 1))}>+</button>
-            </div>
-            <span className="text-[13px] text-slate-500">Remise de 11 % dès 3 IP, 17 % dès 5 IP</span>
+        <Step n={3} title="Type d&apos;IP">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Choice active={!clean} onClick={() => setClean(false)} title="ISP statique" sub="Livraison en 2 minutes · remplacement 24 h" />
+            <Choice active={clean} onClick={() => setClean(true)} title="ISP vierge, 0 % Fraud Score" sub={`+${formatFcfa(cleanPrice(prices, days))} par IP pour ${durationLabel(days)} · livraison sous 24 h`} />
           </div>
         </Step>
 
-        <Step n={4} title="Durée">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {plans.map((p) => {
-              const price = planPrice(prices, p.days);
-              const saving = monthly && p.days > 30 ? Math.round((1 - price / (p.days / 30) / planPrice(prices, 30)) * 100) : 0;
-              return (
-                <Choice key={p.id} active={days === p.days} onClick={() => setDays(p.days)} title={durationLabel(p.days)}
-                  sub={`${formatFcfa(price)}${saving > 0 ? ` · économie de ${saving} %` : p.days < 30 ? " · essai" : ""}`} />
-              );
-            })}
-          </div>
-        </Step>
       </div>
 
       <aside className="lg:sticky lg:top-24 lg:self-start">

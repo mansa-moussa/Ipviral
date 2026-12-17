@@ -21,6 +21,10 @@ describe("quote", () => {
     const q = quote(2, 60, { city: true, clean: true });
     expect(q.cityFee).toBe(2000);
     expect(q.cleanFee).toBe(8000);
+    // Montants saisis dans l'admin pour une durée : pris tels quels, sans prorata.
+    const r = quote(2, 60, { city: true, clean: true }, { ...DEFAULT_PRICES, city: { 60: 700 }, clean: { 60: 3000 } });
+    expect(r.cityFee).toBe(1400);
+    expect(r.cleanFee).toBe(6000);
     expect(q.total).toBe(7600 + 2000 + 8000);
   });
   it("prix réglés dans l'admin", () => {

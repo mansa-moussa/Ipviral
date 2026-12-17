@@ -1,8 +1,8 @@
 import { hmacSha256Hex, safeEqualHex } from "./hmac";
 import type { PaymentGateway } from "./types";
 
-// Docs : https://docs.moneroo.io, à revalider avant la mise en prod
-// (champs exacts, liste des statuts, nom de l'en-tête de signature).
+// Aligné sur https://docs.moneroo.io (17/12/2026) : POST /v1/payments/initialize, GET /v1/payments/{id}/verify,
+// statuts initiated | pending | success | failed | cancelled, signature HMAC-SHA256 hex dans X-Moneroo-Signature.
 const API = "https://api.moneroo.io/v1";
 
 function key() {
@@ -26,7 +26,9 @@ export const moneroo: PaymentGateway = {
   name: "MONEROO",
 
   async initialize(i) {
-    const local = i.customerEmail.split("@")[0].slice(0, 40) || "Client";
+    const local = i.customerEmail.split("@")[0].replace(/[^\p{L}\p{N} ._-]/gu, " ").trim().slice(0, 40) || "Client";
+    // Moneroo n'accepte que des valeurs texte dans metadata.
+    const metadata = Object.fromEntries(Object.entries({ ...i.metadata, orderId: i.orderId }).map(([k, v]) => [k, String(v)]));
     const json = await call("/payments/initialize", {
       method: "POST",
       body: JSON.stringify({
@@ -34,8 +36,8 @@ export const moneroo: PaymentGateway = {
         currency: i.currency,
         description: i.description,
         return_url: i.returnUrl,
-        customer: { email: i.customerEmail, first_name: local, last_name: "-" },
-        metadata: { ...i.metadata, orderId: i.orderId },
+        customer: { email: i.customerEmail, first_name: local, last_name: "IPviral" },
+        metadata,
       }),
     });
     return { providerTxId: json.data.id, checkoutUrl: json.data.checkout_url };
@@ -45,7 +47,9 @@ export const moneroo: PaymentGateway = {
     const secret = process.env.MONEROO_WEBHOOK_SECRET;
     const sig = headers.get("x-moneroo-signature");
     if (!secret || !sig) return false;
-    return safeEqualHex(hmacSha256Hex(secret, raw), sig);
+    if (safeEqualHex(hmacSha256Hex(secret, raw), sig)) return true;
+    // Leur exemple Node signe JSON.stringify(corps) : on accepte aussi cette forme.
+    try { return safeEqualHex(hmacSha256Hex(secret, JSON.stringify(JSON.parse(raw))), sig); } catch { return false; }
   },
 
   parseWebhook(raw) {

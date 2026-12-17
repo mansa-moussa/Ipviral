@@ -9,7 +9,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog-server";
 import { countryName } from "@/lib/countries";
 import { db } from "@/lib/db";
-import { durationLabel, formatFcfa, planPrice } from "@/lib/pricing";
+import { cityPrice, cleanPrice, durationLabel, formatFcfa, planPrice } from "@/lib/pricing";
 import { getPrices } from "@/lib/settings";
 
 const ADMIN_NAV = [
@@ -132,13 +132,12 @@ export default async function Admin() {
       </div>
 
       <Section id="prix" title="Prix de vente">
-        <p className="text-sm text-slate-600">Les durées sont celles d&apos;IPRoyal. Les remises volume (11 % dès 3 IP, 17 % dès 5 IP) s&apos;appliquent automatiquement.</p>
-        <PricesForm plans={cat.plans.map((p) => ({ days: p.days, label: durationLabel(p.days), price: planPrice(prices, p.days), usd: p.priceUsd }))} city={prices.city} clean={prices.clean} />
+        <PricesForm rows={cat.plans.map((p) => ({ days: p.days, label: durationLabel(p.days), price: planPrice(prices, p.days), city: cityPrice(prices, p.days), clean: cleanPrice(prices, p.days), usd: p.priceUsd }))} />
       </Section>
 
       <Section id="fournisseurs" title="Comptes fournisseurs" action={<form action={adminSyncBalancesAction}><button className="btn-ghost btn-sm"><Icon name="refresh" size={16} />Synchroniser les soldes</button></form>}>
-        <p className="text-sm text-slate-600">Nouvelles commandes : comptes actifs par priorité croissante, bascule automatique si le solde ne suffit pas. Prolongations : toujours le compte d&apos;origine de l&apos;IP, même désactivé.</p>
-        <Table head={["Priorité", "Compte", "Solde", "Crédits par IP / 30 j", "IP actives", "Statut", "Synchro", ""]}>
+        <p className="text-sm text-slate-600">Chaque commande est achetée sur le premier compte actif (priorité, puis crédits qui expirent le plus tôt). S&apos;il n&apos;a plus assez de solde, le site passe au suivant, puis à ProxyWing. Une prolongation se fait toujours sur le compte d&apos;origine de l&apos;IP.</p>
+        <Table head={["Priorité", "Compte", "Solde", "Crédits valables jusqu'au", "IP actives", "Statut", "Synchro", ""]}>
           {accounts.map((a) => {
             const low = Number(a.balanceUsd) < Number(a.lowBalanceUsd);
             return (
@@ -152,7 +151,13 @@ export default async function Admin() {
                 </td>
                 <td><b>{a.label}</b><br /><span className="text-xs text-slate-500">{a.provider}</span></td>
                 <td className={low ? "font-semibold text-amber-700" : ""}>{Number(a.balanceUsd).toFixed(2)} $</td>
-                <td>{Number(a.costPerIpMonthUsd).toFixed(2)} $</td>
+                <td>
+                  <form action={adminUpdateAccountAction} className="flex items-center gap-1">
+                    <input type="hidden" name="id" value={a.id} /><input type="hidden" name="op" value="expiry" />
+                    <input name="creditsExpireAt" type="date" defaultValue={a.creditsExpireAt?.toISOString().slice(0, 10) ?? ""} className={`input h-9 w-40 ${a.creditsExpireAt && a.creditsExpireAt.getTime() - Date.now() < 30 * 86_400_000 ? "border-amber-400 text-amber-800" : ""}`} />
+                    <button className="btn-ghost btn-sm">OK</button>
+                  </form>
+                </td>
                 <td>{a._count.proxies}</td>
                 <td title={a.disabledReason ?? ""}>{a.isActive ? <Pill tone="ok">Actif</Pill> : <Pill tone="bad">Inactif{a.disabledReason && ` : ${a.disabledReason}`}</Pill>}</td>
                 <td className="text-xs text-slate-500">{a.lastSyncedAt?.toLocaleString("fr-FR") ?? "jamais"}</td>
@@ -167,7 +172,7 @@ export default async function Admin() {
           })}
         </Table>
         {accounts.length === 0 && <p className="text-sm text-red-700">Aucun compte : aucune commande ne pourra être livrée.</p>}
-        <details className="rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer text-sm font-semibold">Ajouter un compte</summary><div className="mt-4"><AccountForm /></div></details>
+        <details className="rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer text-sm font-semibold">Ajouter des comptes</summary><div className="mt-4"><AccountForm /></div></details>
       </Section>
 
       <Section id="vip" title="Attribution manuelle, IP vierge 0 % Fraud Score">

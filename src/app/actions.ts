@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { endSession, hashPassword, requireAdmin, requireUser, startSession, verifyPassword } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog-server";
@@ -147,27 +148,46 @@ export async function adminAssignVipAction(_: FormState, fd: FormData): Promise<
 
 // ---------- Pool de comptes fournisseurs ----------
 
-const accountSchema = z.object({
-  label: z.string().trim().min(2).max(50),
+const accountsSchema = z.object({
   provider: z.enum(["IPROYAL", "PROXYWING"]),
-  apiKey: z.string().trim().min(4),
-  costPerIpMonthUsd: z.coerce.number().positive(),
-  balanceUsd: z.coerce.number().min(0),
-  lowBalanceUsd: z.coerce.number().min(0),
+  keys: z.string().trim().min(4, "Collez au moins une clé API"),
   priority: z.coerce.number().int().min(0).max(1000),
+  creditsExpireAt: z.string().trim().optional(),
 });
 
+/** Ajoute un ou plusieurs comptes d'un coup : une clé API par ligne. Libellés et soldes automatiques. */
 export async function adminAddAccountAction(_: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin();
-  const parsed = accountSchema.safeParse(Object.fromEntries(fd));
-  if (!parsed.success) return { error: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(" · ") };
-  const { apiKey, ...a } = parsed.data;
-  if (await db.providerAccount.findUnique({ where: { label: a.label } })) return { error: "Ce libellé existe déjà." };
-  await db.providerAccount.create({ data: { ...a, apiKeyEnc: encrypt(apiKey) } });
-  // On récupère tout de suite le vrai solde (valide aussi la clé API).
-  const res = (await syncBalances()).find((r) => r.label === a.label);
+  const parsed = accountsSchema.safeParse(Object.fromEntries(fd));
+  if (!parsed.success) return { error: parsed.error.issues.map((i) => i.message).join(" · ") };
+  const { provider, priority } = parsed.data;
+  const keys = [...new Set(parsed.data.keys.split(/[\s,;]+/).map((k) => k.trim()).filter((k) => k.length >= 4))];
+  if (keys.length > 100) return { error: "100 clés au maximum par ajout." };
+  const expiry = parsed.data.creditsExpireAt ? new Date(parsed.data.creditsExpireAt + "T23:59:59Z") : null;
+  if (expiry && Number.isNaN(expiry.getTime())) return { error: "Date d'expiration invalide." };
+
+  const prefix = provider === "IPROYAL" ? "IPRoyal" : "ProxyWing";
+  const existing = await db.providerAccount.findMany({ where: { label: { startsWith: prefix + "-" } }, select: { label: true } });
+  let n = existing.reduce((m, a) => Math.max(m, Number(a.label.slice(prefix.length + 1)) || 0), 0);
+  const cost = provider === "IPROYAL" ? (await getCatalog()).plans.find((p) => p.days === 30)?.priceUsd ?? 4 : 1.38;
+  const added: string[] = [], skipped: string[] = [];
+  for (const key of keys) {
+    const apiKeyHash = createHash("sha256").update(key).digest("hex");
+    if (await db.providerAccount.findUnique({ where: { apiKeyHash } })) { skipped.push(`…${key.slice(-4)} déjà présente`); continue; }
+    const label = `${prefix}-${String(++n).padStart(2, "0")}`;
+    await db.providerAccount.create({
+      data: { label, provider, apiKeyEnc: encrypt(key), apiKeyHash, balanceUsd: 0, costPerIpMonthUsd: cost, lowBalanceUsd: 5, priority, creditsExpireAt: expiry },
+    });
+    added.push(label);
+  }
+  // Lecture immédiate du vrai solde de chaque compte (valide aussi les clés).
+  const results = await syncBalances();
   revalidatePath("/admin");
-  return res?.error ? { error: `Compte ajouté mais la lecture du solde a échoué : ${res.error}` } : { ok: `Compte ${a.label} ajouté (solde ${res?.balance} $).` };
+  const failed = results.filter((r) => added.includes(r.label) && r.error).map((r) => `${r.label} : ${r.error}`);
+  const ok = results.filter((r) => added.includes(r.label) && !r.error).map((r) => `${r.label} (${r.balance} $)`);
+  const parts = [ok.length && `Ajoutés : ${ok.join(", ")}.`, failed.length && `Clé à vérifier : ${failed.join(" ; ")}.`, skipped.length && `Ignorées : ${skipped.join(", ")}.`].filter(Boolean).join(" ");
+  if (!added.length) return { error: parts || "Aucune clé ajoutée." };
+  return failed.length ? { error: parts } : { ok: parts };
 }
 
 export async function adminUpdateAccountAction(fd: FormData) {
@@ -180,6 +200,10 @@ export async function adminUpdateAccountAction(fd: FormData) {
       where: { id },
       data: acc.isActive ? { isActive: false, autoDisabled: false, disabledReason: "Désactivé manuellement" } : { isActive: true, autoDisabled: false, disabledReason: null },
     });
+  } else if (op === "expiry") {
+    const v = String(fd.get("creditsExpireAt") ?? "");
+    const d = v ? new Date(v + "T23:59:59Z") : null;
+    if (!d || !Number.isNaN(d.getTime())) await db.providerAccount.update({ where: { id }, data: { creditsExpireAt: d } });
   } else if (op === "priority") {
     const priority = Number(fd.get("priority"));
     if (Number.isInteger(priority) && priority >= 0) await db.providerAccount.update({ where: { id }, data: { priority } });
@@ -197,10 +221,12 @@ export async function adminSyncBalancesAction() {
 
 export async function adminSetPricesAction(_: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin();
-  const city = Number(fd.get("city")), clean = Number(fd.get("clean"));
-  const plans: Record<number, number> = {};
-  for (const [k, v] of fd.entries()) if (k.startsWith("plan_")) plans[Number(k.slice(5))] = Number(v);
-  const all = [city, clean, ...Object.values(plans)];
+  const plans: Record<number, number> = {}, city: Record<number, number> = {}, clean: Record<number, number> = {};
+  for (const [k, v] of fd.entries()) {
+    const m = /^(plan|city|clean)_(\d+)$/.exec(k);
+    if (m) ({ plan: plans, city, clean })[m[1] as "plan" | "city" | "clean"][Number(m[2])] = Number(v);
+  }
+  const all = [...Object.values(plans), ...Object.values(city), ...Object.values(clean)];
   if (!all.every((n) => Number.isInteger(n) && n >= 0 && n <= 1_000_000)) return { error: "Montants invalides (entiers en FCFA)." };
   await setPrices({ plans, city, clean });
   revalidatePath("/", "layout");

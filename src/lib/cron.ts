@@ -32,6 +32,13 @@ export async function runDailyJobs(now = new Date()) {
 
   // 4. Soldes de tous les comptes du pool (+ désactivation / réactivation automatique)
   const accounts = await syncBalances();
+
+  // 5. Crédits qui expirent dans 14 jours avec du solde restant : alerte admin
+  const expiring = await db.providerAccount.findMany({
+    where: { creditsExpireAt: { gt: now, lte: new Date(now.getTime() + 14 * DAY) }, balanceUsd: { gt: 1 } },
+  });
+  if (expiring.length)
+    await alertAdmin("Crédits fournisseur bientôt expirés", expiring.map((a) => `${a.label} : ${Number(a.balanceUsd).toFixed(2)} $ perdus le ${a.creditsExpireAt!.toLocaleDateString("fr-FR")}. Passez-le en priorité 0 pour l'utiliser d'abord.`).join("\n"));
   return { reminders: soon.length, expired: expired.count, retried, accounts };
 }
 

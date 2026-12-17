@@ -1,29 +1,43 @@
 import "server-only";
 import { db } from "./db";
-import { DEFAULT_PRICES, type Prices } from "./pricing";
+import { DEFAULT_PRICES, optionFee, type Prices } from "./pricing";
 
-const CITY = "price.citySurchargeFcfa";
-const CLEAN = "price.cleanSurchargeFcfa";
 const PLAN = "price.plan.";
+const CITY = "price.city.";
+const CLEAN = "price.clean.";
+// Anciennes clés (supplément pour 30 jours, proratisé) : servent de valeur de départ.
+const LEGACY_CITY = "price.citySurchargeFcfa";
+const LEGACY_CLEAN = "price.cleanSurchargeFcfa";
 
 /** Nos prix, modifiables dans l'admin (sinon valeurs par défaut). */
-export async function getPrices(): Promise<Prices> {
+export async function getPrices(days: number[] = [1, 30, 60, 90]): Promise<Prices> {
   const rows = await db.setting.findMany({ where: { key: { startsWith: "price." } } });
-  const num = (v: string | undefined, d: number) => {
+  const num = (v: string | undefined) => {
     const n = Number(v);
-    return v !== undefined && Number.isInteger(n) && n >= 0 ? n : d;
+    return v !== undefined && Number.isInteger(n) && n >= 0 ? n : undefined;
   };
-  const plans = { ...DEFAULT_PRICES.plans };
-  for (const r of rows) if (r.key.startsWith(PLAN)) plans[Number(r.key.slice(PLAN.length))] = num(r.value, 0);
-  return {
-    plans,
-    city: num(rows.find((r) => r.key === CITY)?.value, DEFAULT_PRICES.city),
-    clean: num(rows.find((r) => r.key === CLEAN)?.value, DEFAULT_PRICES.clean),
+  const map = (prefix: string) => {
+    const out: Record<number, number> = {};
+    for (const r of rows) if (r.key.startsWith(prefix)) { const n = num(r.value); if (n !== undefined) out[Number(r.key.slice(prefix.length))] = n; }
+    return out;
   };
+  const plans = { ...DEFAULT_PRICES.plans, ...map(PLAN) };
+  const city = map(CITY), clean = map(CLEAN);
+  const legacyCity = num(rows.find((r) => r.key === LEGACY_CITY)?.value);
+  const legacyClean = num(rows.find((r) => r.key === LEGACY_CLEAN)?.value);
+  for (const d of days) {
+    if (city[d] === undefined && legacyCity !== undefined) city[d] = optionFee(legacyCity, d);
+    if (clean[d] === undefined && legacyClean !== undefined) clean[d] = optionFee(legacyClean, d);
+  }
+  return { plans, city, clean };
 }
 
-export async function setPrices(p: { plans: Record<number, number>; city: number; clean: number }) {
-  const entries: [string, number][] = [[CITY, p.city], [CLEAN, p.clean], ...Object.entries(p.plans).map(([d, v]) => [`${PLAN}${d}`, v] as [string, number])];
+export async function setPrices(p: Prices) {
+  const entries: [string, number][] = [
+    ...Object.entries(p.plans).map(([d, v]) => [`${PLAN}${d}`, v] as [string, number]),
+    ...Object.entries(p.city).map(([d, v]) => [`${CITY}${d}`, v] as [string, number]),
+    ...Object.entries(p.clean).map(([d, v]) => [`${CLEAN}${d}`, v] as [string, number]),
+  ];
   for (const [key, v] of entries) {
     const value = String(v);
     await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });

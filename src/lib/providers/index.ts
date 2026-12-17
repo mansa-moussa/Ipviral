@@ -71,7 +71,11 @@ export type Purchase =
  * il faut l'enregistrer sur chaque IP pour pouvoir la prolonger plus tard.
  */
 export async function buyWithFailover(p: BuyRequest): Promise<Purchase> {
-  const accounts = await db.providerAccount.findMany({ where: { isActive: true }, orderBy: [{ priority: "asc" }, { balanceUsd: "desc" }] });
+  // Comptes actifs dont les crédits ne sont pas expirés : priorité, puis crédits qui expirent le plus tôt.
+  const accounts = await db.providerAccount.findMany({
+    where: { isActive: true, OR: [{ creditsExpireAt: null }, { creditsExpireAt: { gt: new Date() } }] },
+    orderBy: [{ priority: "asc" }, { creditsExpireAt: { sort: "asc", nulls: "last" } }, { balanceUsd: "desc" }],
+  });
   const tried: string[] = [];
   for (const acc of accounts) {
     let client: ProviderClient;
