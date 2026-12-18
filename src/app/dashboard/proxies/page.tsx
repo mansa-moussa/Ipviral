@@ -22,9 +22,9 @@ export default async function Proxies() {
   const inStock = cat.countries.filter((c) => c.inStock).length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <IconBadge name="bolt" size={48} />
+        <IconBadge name="bolt" size={52} />
         <h1 className="page-title">Proxies ISP statiques</h1>
       </div>
 
@@ -41,18 +41,18 @@ export default async function Proxies() {
 
       <details className="group panel">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
-          <h2 className="font-semibold">Pays disponibles en ce moment <span className="font-normal text-muted">({inStock} sur {cat.countries.length})</span></h2>
+          <span className="flex flex-wrap items-center gap-3"><h2 className="section-title">Pays disponibles en ce moment</h2><span className="pill">{inStock} sur {cat.countries.length}</span></span>
           <Icon name="down" size={24} className="transition-transform group-open:rotate-180" />
         </summary>
         <div className="mt-4 grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-4">
           {cat.countries.map((c) =>
             c.inStock ? (
-              <Link key={c.code} href={`/dashboard/buy?country=${c.code}`} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-raised">
+              <Link key={c.code} href={`/dashboard/buy?country=${c.code}`} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[15px] hover:bg-raised">
                 <Flag code={c.code} size="sm" /><span className="truncate">{c.name}</span>
                 <span className="ml-auto text-xs text-muted">{c.cities.filter((x) => x.inStock).length || ""}</span>
               </Link>
             ) : (
-              <span key={c.code} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted">
+              <span key={c.code} className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[15px] text-muted">
                 <Flag code={c.code} size="sm" dim /><span className="truncate">{c.name}</span><span className="ml-auto text-xs">Rupture</span>
               </span>
             ),

@@ -77,10 +77,9 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <div role="tablist" aria-label="Protocole" className="inline-flex rounded-full bg-page p-1">
+        <div role="tablist" aria-label="Protocole" className="seg">
           {(["http", "socks5"] as const).map((p) => (
-            <button key={p} type="button" role="tab" aria-selected={proto === p} onClick={() => setProto(p)}
-              className={`h-8 rounded-full px-3 text-sm ${proto === p ? "bg-cta text-white" : "text-muted hover:text-fg"}`}>
+            <button key={p} type="button" role="tab" aria-selected={proto === p} onClick={() => setProto(p)}>
               {p.toUpperCase()}
             </button>
           ))}
@@ -96,8 +95,8 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
         )}
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-line">
-        <div className="hidden grid-cols-[1.4fr_1.6fr_1fr_1fr_24px] gap-4 bg-raised px-4 py-3 text-xs font-medium text-muted md:grid">
+      <div className="overflow-hidden rounded-2xl border border-line">
+        <div className="hidden grid-cols-[1.4fr_1.6fr_1fr_1fr_24px] gap-4 bg-raised px-4 py-3 text-[13px] text-muted md:grid">
           <span>IP</span><span>Localisation</span><span>Expire le</span><span>Statut</span><span />
         </div>
         {shown.length === 0 && <p className="px-4 py-8 text-center text-sm text-muted">Aucune IP ne correspond.</p>}
@@ -107,7 +106,7 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
           return (
             <div key={p.id} id={p.id} className={`scroll-mt-24 border-t border-line first:border-t-0 md:first:border-t ${p.status !== "ACTIVE" ? "opacity-60" : ""}`}>
               <button type="button" onClick={() => setExpanded(isOpen ? null : p.id)} aria-expanded={isOpen}
-                className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3.5 text-left text-sm hover:bg-raised md:grid-cols-[1.4fr_1.6fr_1fr_1fr_24px]">
+                className="grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-3.5 text-left text-[15px] hover:bg-raised md:grid-cols-[1.4fr_1.6fr_1fr_1fr_24px]">
                 <span className="font-mono text-[13px]">{p.ip}</span>
                 <span className="order-3 flex min-w-0 items-center gap-2 md:order-none">
                   <Flag code={p.code} size="sm" /><span className="truncate">{p.city ? `${p.city}, ` : ""}{p.country}</span>
@@ -120,7 +119,7 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
 
               {isOpen && (
                 <div className="space-y-4 bg-inner px-4 py-4">
-                  <div className="flex items-center gap-2 rounded-lg border border-line bg-surface p-2 pl-4">
+                  <div className="flex items-center gap-2 rounded-xl border border-line bg-surface p-2 pl-4">
                     <code className="flex-1 break-all font-mono text-sm">{line(p)}</code>
                     <button type="button" className="btn-primary btn-sm shrink-0" onClick={() => copy(p.id, line(p))}>{copied === p.id ? "Copié" : "Copier"}</button>
                   </div>
@@ -139,13 +138,13 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
                   )}
 
                   {open?.id === p.id && open.kind === "renew" && (
-                    <SubmitForm action={renewAction} submit="Payer et prolonger" submitClassName="btn-primary" className="space-y-3 rounded-lg border border-line bg-surface p-4">
+                    <SubmitForm action={renewAction} submit="Payer et prolonger" submitClassName="btn-primary" className="space-y-3 rounded-2xl border border-line bg-surface p-4">
                       <input type="hidden" name="proxyId" value={p.id} />
                       <p className="text-sm text-muted">Gardez exactement l&apos;IP <b className="text-fg">{p.ip}</b>{(p.city || p.isVip) && " (options incluses)"}.</p>
                       {p.manual && <p className="text-[13px] text-muted">Prolongation confirmée par notre équipe sous 24 h.</p>}
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {p.renewOptions.map((o, i) => (
-                          <label key={o.days} className="cursor-pointer rounded-lg border border-line p-3 text-center text-sm has-[:checked]:border-accent has-[:checked]:bg-raised has-[:checked]:text-accent">
+                          <label key={o.days} className="opt cursor-pointer p-3 text-center text-sm has-[:checked]:text-accent">
                             <input type="radio" name="days" value={o.days} defaultChecked={o.days === 30 || (i === 0 && !p.renewOptions.some((x) => x.days === 30))} className="sr-only" />
                             <b className="font-semibold">{o.label}</b><br /><span className="text-xs text-muted">{o.price}</span>
                           </label>
@@ -155,7 +154,7 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
                   )}
 
                   {open?.id === p.id && open.kind === "replace" && (
-                    <SubmitForm action={replaceAction} submit="Demander le remplacement" submitClassName="btn-primary" confirm="Votre IP actuelle sera remplacée. Continuer ?" className="space-y-3 rounded-lg border border-line bg-surface p-4">
+                    <SubmitForm action={replaceAction} submit="Demander le remplacement" submitClassName="btn-primary" confirm="Votre IP actuelle sera remplacée. Continuer ?" className="space-y-3 rounded-2xl border border-line bg-surface p-4">
                       <input type="hidden" name="proxyId" value={p.id} />
                       <p className="text-sm text-muted">1 remplacement gratuit, disponible jusqu&apos;au {p.replaceUntil && new Date(p.replaceUntil).toLocaleString("fr-FR")}.</p>
                       <input name="reason" className="input" placeholder="Plateforme où l'IP est bloquée (ex : TikTok)" maxLength={200} />

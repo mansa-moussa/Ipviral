@@ -14,7 +14,8 @@ IPviral revend des proxies ISP statiques aux créateurs de contenu (surtout des 
 - ProxyWing sert uniquement de secours quand les comptes IPRoyal sont vides (adaptateur `src/lib/providers/proxywing.ts` encore écrit sans leur documentation).
 
 ## Règles de design (demandées explicitement)
-- Fond blanc, couleurs du logo : « IP » bleu #0A55FF en gras, « VIRAL » bleu nuit #0F172A. Mode sombre demandé.
+- Pages publiques (accueil, connexion, pays) : fond blanc, couleurs du logo : « IP » bleu #0A55FF en gras, « VIRAL » bleu nuit #0F172A.
+- Espace client et admin : identité IPviral validée par le propriétaire. Fond noir, titres à effet métal argenté, mots clés et prix en bleu brillant, police Inter Tight, reflet et lueur au survol des boutons. Sombre par défaut, mode clair au choix (cookie `apparence`, `src/lib/theme.ts`). Styles dans `src/app/globals.css`, sous la classe `.app`.
 - Aucun emoji. Aucun tiret dans les textes (ils font « IA »).
 - Vrais drapeaux via la bibliothèque `flag-icons` (classes `fi fi-xx`), jamais de codes pays en texte seul.
 - S'inspirer franchement de la structure d'IPRoyal, Decodo et IPFoxy (tableau de bord, menu à gauche, profil en haut à droite, page d'achat). S'inspirer, pas copier leurs textes ni leur marque.

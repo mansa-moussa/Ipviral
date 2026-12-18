@@ -23,7 +23,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
 
   return (
     <div className="space-y-6">
-      <Link href="/dashboard/orders" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg"><Icon name="back" size={16} />Mes commandes</Link>
+      <Link href="/dashboard/orders" className="inline-flex items-center gap-1.5 text-[15px] text-muted hover:text-fg"><Icon name="back" size={16} />Mes commandes</Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Commande #{order.id.slice(-6).toUpperCase()}</h1>
         <OrderStatus o={order} />
@@ -54,5 +54,5 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
 }
 
 function Info({ k, v }: { k: string; v: string }) {
-  return <div><p className="text-muted">{k}</p><p className="mt-0.5 font-medium">{v}</p></div>;
+  return <div><p className="text-muted">{k}</p><p className="mt-0.5 text-[15px] font-semibold">{v}</p></div>;
 }

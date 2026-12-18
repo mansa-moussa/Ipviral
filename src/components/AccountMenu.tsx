@@ -19,12 +19,12 @@ export function AccountMenu({ email, name, isAdmin, full = false }: { email: str
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Mon compte"
         className="flex items-center gap-2 text-sm text-fg">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-semibold text-white uppercase">{label.charAt(0)}</span>
+        <span className={`flex size-8 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold uppercase ${full ? "tile font-bold" : "bg-brand text-white"}`}>{label.charAt(0)}</span>
         {full && <span className="hidden max-w-[220px] truncate sm:inline">{email}</span>}
         {full && <Icon name="down" size={20} />}
       </button>
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-lg border border-line bg-surface text-fg shadow-lg" onClick={() => setOpen(false)}>
+        <div className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-surface text-fg shadow-lg" onClick={() => setOpen(false)}>
           <div className="border-b border-line px-4 py-3">
             {name && <p className="truncate text-sm font-semibold">{name}</p>}
             <p className="truncate text-xs text-muted">{email}</p>

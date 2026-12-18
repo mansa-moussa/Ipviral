@@ -43,9 +43,9 @@ export default async function AccountPage() {
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl bg-surface">
-      <h2 className="section-title border-b border-line px-5 py-4">{title}</h2>
-      <div className="p-5">{children}</div>
+    <section className="panel space-y-5">
+      <h2 className="section-title">{title}</h2>
+      {children}
     </section>
   );
 }

@@ -13,6 +13,7 @@ import { countryName } from "@/lib/countries";
 import { db } from "@/lib/db";
 import { cityPrice, cleanPrice, durationLabel, formatFcfa, planPrice } from "@/lib/pricing";
 import { getPrices } from "@/lib/settings";
+import { isDark, THEME_COOKIE } from "@/lib/theme";
 
 const ADMIN_NAV: NavItem[] = [
   { href: "#apercu", label: "Vue d'ensemble", icon: "grid" },
@@ -65,7 +66,7 @@ export default async function Admin() {
   const inStock = cat.countries.filter((c) => c.inStock).length;
 
   return (
-    <AppShell email={me.email} name={me.name ?? null} isAdmin dark={(await cookies()).get("theme")?.value === "dark"} nav={ADMIN_NAV}>
+    <AppShell email={me.email} name={me.name ?? null} isAdmin dark={isDark((await cookies()).get(THEME_COOKIE)?.value)} nav={ADMIN_NAV}>
     <div className="space-y-8">
       <PageTitle title="Back-office" sub="Ventes, livraisons, comptes fournisseurs et prix." />
 
@@ -87,7 +88,7 @@ export default async function Admin() {
         {payErrRecent && lastPayErr && (
           <Section title="Dernière erreur de paiement" tone="error">
             <p className="text-sm text-muted">Le {new Date(lastPayErr.at).toLocaleString("fr-FR")}, un paiement n&apos;a pas pu démarrer. Réponse de la passerelle :</p>
-            <pre className="mt-3 whitespace-pre-wrap break-all rounded-lg bg-raised p-3 text-xs text-fg">{lastPayErr.message}</pre>
+            <pre className="mt-3 whitespace-pre-wrap break-all rounded-xl bg-raised p-3 text-xs text-fg">{lastPayErr.message}</pre>
           </Section>
         )}
         {!payErrRecent && failed.length + pendingReplacements.length + manual.length === 0 && (
@@ -113,7 +114,7 @@ export default async function Admin() {
         <Section title={`Remplacements à faire (${pendingReplacements.length})`} tone="warn">
           <p className="text-sm text-muted">IPRoyal ne remplace pas par l&apos;API : demandez une nouvelle IP à leur support, puis saisissez-la ici. Le client la reçoit par email.</p>
           {pendingReplacements.map((r) => (
-            <div key={r.id} className="space-y-3 rounded-lg border border-line p-4">
+            <div key={r.id} className="space-y-3 rounded-xl border border-line p-4">
               <p className="text-sm"><b>{r.user.email}</b> · IP {r.oldIp} · commande fournisseur {r.proxy.externalOrderId} · motif : {r.reason || "aucun"} · {r.createdAt.toLocaleString("fr-FR")}</p>
               <ReplaceForm requestId={r.id} />
             </div>
@@ -125,7 +126,7 @@ export default async function Admin() {
         <Section title={`Livraisons manuelles à faire (${manual.length})`} tone="warn">
           <p className="text-sm text-muted">IP vierges (0 % Fraud Score) et IP manuelles : achetez chez le fournisseur secondaire puis saisissez les identifiants. Le client est livré par email automatiquement.</p>
           {manual.map((o) => (
-            <div key={o.id} className="space-y-3 rounded-lg border border-line p-4">
+            <div key={o.id} className="space-y-3 rounded-xl border border-line p-4">
               <p className="text-sm">
                 <b>{o.user.email}</b> · {o.type === "NEW" ? `${o._count.proxies}/${o.quantity} IP vierge(s) livrée(s)` : `prolongation de ${o.targetProxy?.ipAddress}`} ·{" "}
                 {o.city ? `${o.city}, ` : "ville au hasard, "}{countryName(o.countryCode)} · {durationLabel(o.durationDays)} · {formatFcfa(o.amountFcfa)} · payée le {o.paidAt?.toLocaleString("fr-FR")}
@@ -182,7 +183,7 @@ export default async function Admin() {
           })}
         </Table>
         {accounts.length === 0 && <p className="text-sm text-red-700 dark:text-red-400">Aucun compte : aucune commande ne pourra être livrée.</p>}
-        <details className="rounded-lg border border-line p-4"><summary className="cursor-pointer text-sm font-semibold">Ajouter des comptes</summary><div className="mt-4"><AccountForm /></div></details>
+        <details className="rounded-xl border border-line p-4"><summary className="cursor-pointer text-sm font-semibold">Ajouter des comptes</summary><div className="mt-4"><AccountForm /></div></details>
       </Section>
 
       <Section id="vip" title="Attribution manuelle, IP vierge 0 % Fraud Score">
@@ -228,11 +229,12 @@ export default async function Admin() {
 }
 
 function Section({ id, title, action, tone, children }: { id?: string; title: string; action?: React.ReactNode; tone?: "warn" | "error"; children: React.ReactNode }) {
-  const border = tone === "error" ? "border border-red-500/60" : tone === "warn" ? "border border-amber-500/60" : "";
+  const ring = tone === "error" ? "ring-1 ring-red-500/60" : tone === "warn" ? "ring-1 ring-amber-500/60" : "";
+  const heading = tone ? `text-[22px] leading-7 font-bold tracking-[-0.035em] ${tone === "error" ? "text-red-600 dark:text-red-400" : "text-amber-700 dark:text-amber-300"}` : "section-title";
   return (
-    <section id={id} className={`panel scroll-mt-24 space-y-4 ${border}`}>
+    <section id={id} className={`panel scroll-mt-24 space-y-4 ${ring}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className={`section-title ${tone === "error" ? "!text-red-600 dark:!text-red-400" : tone === "warn" ? "!text-amber-700 dark:!text-amber-300" : ""}`}>{title}</h2>
+        <h2 className={heading}>{title}</h2>
         {action}
       </div>
       {children}
@@ -242,9 +244,9 @@ function Section({ id, title, action, tone, children }: { id?: string; title: st
 
 function Kpi({ k, v, s, warn }: { k: string; v: string; s?: string; warn?: boolean }) {
   return (
-    <div className={`panel ${warn ? "border border-amber-500/60" : ""}`}>
+    <div className={`panel ${warn ? "ring-1 ring-amber-500/60" : ""}`}>
       <p className="text-sm text-muted">{k}</p>
-      <p className="mt-1 page-title">{v}</p>
+      <p className="metal mt-1 text-[28px] leading-9 font-bold tracking-[-0.04em] whitespace-nowrap">{v}</p>
       {s && <p className="mt-1 text-xs text-muted">{s}</p>}
     </div>
   );
@@ -252,7 +254,7 @@ function Kpi({ k, v, s, warn }: { k: string; v: string; s?: string; warn?: boole
 
 function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line">
+    <div className="overflow-x-auto rounded-xl border border-line">
       <table className="table-clean [&_td]:whitespace-nowrap">
         <thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{children}</tbody>

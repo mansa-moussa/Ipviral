@@ -12,7 +12,7 @@
   --font-sans: var(--font-bvp), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-/* Couleurs de l'espace client. Mode sombre : gris mesurés sur le tableau de bord IPRoyal. */
+/* Couleurs de l'espace client et de l'admin. */
 @theme inline {
   --color-page: var(--c-page);
   --color-surface: var(--c-surface);
@@ -43,17 +43,17 @@
 }
 .dark {
   color-scheme: dark;
-  --c-page: #1c1c1c;
-  --c-surface: #232323;
-  --c-raised: #272727;
-  --c-inner: #262b33;
-  --c-line: #484848;
-  --c-fg: #e1e1e1;
-  --c-muted: #7b7b7b;
-  --c-faint: #525252;
-  --c-accent: #6e9bff;
-  --c-cta: #0a55ff;
-  --c-cta-hover: #2e6bff;
+  --c-page: #0b0b0b;
+  --c-surface: #131313;
+  --c-raised: #1c1c1c;
+  --c-inner: #0f0f0f;
+  --c-line: #2b2b2b;
+  --c-fg: #f2f2f2;
+  --c-muted: #8e8e8e;
+  --c-faint: #707070;
+  --c-accent: #4da3ff;
+  --c-cta: #2f7bff;
+  --c-cta-hover: #4da3ff;
 }
 
 body { @apply bg-white text-ink antialiased; letter-spacing: 0.02em; }
@@ -68,17 +68,41 @@ body { @apply bg-white text-ink antialiased; letter-spacing: 0.02em; }
 @utility label { @apply mb-1.5 block text-xs font-medium text-fg; }
 @utility link { @apply text-accent underline-offset-2 hover:underline; }
 
-/* Gabarits du tableau de bord (copie d'IPRoyal) */
-@utility panel { @apply rounded-xl bg-surface p-5; }
-@utility page-title { @apply text-[32px] leading-[42px] font-medium tracking-normal; }
-@utility section-title { @apply text-sm font-medium text-accent uppercase; }
-@utility pill { @apply inline-flex h-8 items-center justify-center rounded-full bg-raised px-5 text-sm whitespace-nowrap text-muted; }
-@utility chip { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap; }
-@utility tone-ok { @apply bg-emerald-500/15 text-emerald-700 dark:text-emerald-400; }
-@utility tone-warn { @apply bg-amber-500/15 text-amber-800 dark:text-amber-300; }
-@utility tone-bad { @apply bg-red-500/15 text-red-700 dark:text-red-400; }
-@utility tone-off { @apply bg-raised text-muted; }
-@utility tone-info { @apply bg-cta/15 text-accent; }
+/* Gabarits de l'espace client et de l'admin */
+@utility panel {
+  @apply rounded-[20px] p-5 sm:p-6;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(112deg, var(--x-card) 12%, var(--x-card-mid) 46%, var(--x-card) 76%) padding-box,
+    linear-gradient(180deg, var(--x-edge-1), var(--x-edge-2) 62%, var(--x-edge-3)) border-box;
+}
+/* Texte en dégradé métal (titres) et en dégradé bleu (mots importants). */
+@utility metal {
+  width: fit-content;
+  @supports (background: linear-gradient(#000, #000) text) {
+    background: linear-gradient(115deg, var(--x-metal-1), var(--x-metal-2) 30%, var(--x-metal-2) 66%, var(--x-metal-1)) text;
+    -webkit-text-fill-color: transparent;
+  }
+  & > * { -webkit-text-fill-color: currentColor; }
+}
+@utility glow {
+  width: fit-content;
+  color: var(--c-accent);
+  @supports (background: linear-gradient(#000, #000) text) {
+    background: linear-gradient(100deg, var(--x-blue-1), var(--x-blue-2) 50%, var(--x-blue-1)) text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+@utility page-title { @apply metal text-[32px] leading-[40px] font-bold sm:text-[40px] sm:leading-[48px]; letter-spacing: -0.045em; }
+@utility section-title { @apply metal text-[22px] leading-7 font-bold; letter-spacing: -0.035em; }
+@utility tile { background: linear-gradient(140deg, var(--x-blue-2), var(--x-blue-1)); color: var(--x-tile-fg); }
+@utility pill { @apply inline-flex h-[30px] items-center justify-center gap-1.5 rounded-full border border-(--x-pill-line) bg-(--x-pill) px-3.5 text-[13px] whitespace-nowrap text-(--x-soft); }
+@utility chip { @apply inline-flex h-[26px] items-center rounded-full border px-3 text-[13px] font-medium whitespace-nowrap; }
+@utility tone-ok { @apply border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400; }
+@utility tone-warn { @apply border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300; }
+@utility tone-bad { @apply border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400; }
+@utility tone-off { @apply border-line bg-raised text-muted; }
+@utility tone-info { @apply border-accent/30 bg-cta/10 text-accent; }
 
 /* Pages publiques (accueil, pays, CGU) : inchangées pour l'instant. */
 @utility card { @apply rounded-2xl border border-slate-200 bg-white p-6; }
@@ -87,3 +111,200 @@ body { @apply bg-white text-ink antialiased; letter-spacing: 0.02em; }
 @utility code-badge { @apply inline-flex h-7 w-10 items-center justify-center rounded-md bg-ink text-xs font-bold tracking-wider text-white; }
 
 @utility table-clean { @apply w-full text-left text-sm [&_td]:border-t [&_td]:border-line [&_td]:px-4 [&_td]:py-3 [&_th]:bg-raised [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted; }
+
+/* ------------------------------------------------------------------ */
+/* Identité IPviral de l'espace client et de l'admin (cadre .app) :     */
+/* fond noir, titres métalliques, bleu lumineux, boutons qui brillent.  */
+/* Les pages publiques n'ont pas la classe .app et ne changent pas.     */
+/* ------------------------------------------------------------------ */
+.app {
+  font-family: var(--font-tight), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  letter-spacing: -0.02em;
+  --x-metal-1: #64748b;
+  --x-metal-2: #0f172a;
+  --x-blue-1: #0a55ff;
+  --x-blue-2: #1d74ff;
+  --x-soft: #475569;
+  --x-tile-fg: #ffffff;
+  --x-card: #ffffff;
+  --x-card-mid: #ffffff;
+  --x-edge-1: #e6eaf0;
+  --x-edge-2: #dde2e9;
+  --x-edge-3: #d3dae3;
+  --x-pill: #f3f5f8;
+  --x-pill-line: #dde2e9;
+  --x-go-1: #0a55ff;
+  --x-go-2: #0848d8;
+  --x-go-edge-1: #4d86ff;
+  --x-go-edge-2: #0844cc;
+  --x-go-text-1: #ffffff;
+  --x-go-text-2: #ffffff;
+  --x-alt-1: #ffffff;
+  --x-alt-2: #f3f5f8;
+  --x-alt-edge-1: #dde2e9;
+  --x-alt-edge-2: #c8d0db;
+  --x-on-1: #eef3ff;
+  --x-on-2: #e2ebff;
+  --x-shine: rgba(255, 255, 255, 0.45);
+  --x-halo: rgba(10, 85, 255, 0.4);
+  --x-halo-alt: rgba(15, 23, 42, 0.15);
+}
+.app.dark {
+  --x-metal-1: #808080;
+  --x-metal-2: #ffffff;
+  --x-blue-1: #2f7bff;
+  --x-blue-2: #6fd6ff;
+  --x-soft: #b8b8b8;
+  --x-tile-fg: #04102a;
+  --x-card: #131313;
+  --x-card-mid: #1a1a1a;
+  --x-edge-1: #3c3c3c;
+  --x-edge-2: #171717;
+  --x-edge-3: #101010;
+  --x-pill: #272727;
+  --x-pill-line: #404040;
+  --x-go-1: #0a1f47;
+  --x-go-2: #071430;
+  --x-go-edge-1: #1f4fa8;
+  --x-go-edge-2: #050c1c;
+  --x-go-text-1: #2f7bff;
+  --x-go-text-2: #6fd6ff;
+  --x-alt-1: #272727;
+  --x-alt-2: #1d1d1d;
+  --x-alt-edge-1: #4c4c4c;
+  --x-alt-edge-2: #141414;
+  --x-on-1: #0a1730;
+  --x-on-2: #0d2148;
+  --x-shine: rgba(111, 214, 255, 0.38);
+  --x-halo: rgba(47, 123, 255, 0.55);
+  --x-halo-alt: rgba(255, 255, 255, 0.28);
+}
+html:has(.app.dark) { color-scheme: dark; }
+body:has(.app.dark) { background: #0b0b0b; }
+.app :is(code, .font-mono) { letter-spacing: 0; }
+.app .text-xs { font-size: 13px; line-height: 18px; }
+
+/* Logo */
+.app .logo { letter-spacing: -0.045em; }
+.app .logo-viral { font-weight: 500; }
+
+/* Boutons : texte, fond et bord en dégradé sur un seul élément. Les icônes gardent la couleur (currentColor). */
+.app :is(.btn-primary, .btn-ghost, .btn-outline) {
+  position: relative;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.03em;
+  transition: transform 0.2s ease, box-shadow 0.3s ease, filter 0.3s ease;
+}
+.app .btn-primary {
+  font-weight: 700;
+  color: var(--x-go-text-2);
+  background:
+    linear-gradient(100deg, var(--x-go-1) 38%, var(--x-go-2) 62%) padding-box,
+    linear-gradient(180deg, var(--x-go-edge-1), var(--x-go-edge-2)) border-box;
+}
+.app :is(.btn-ghost, .btn-outline) {
+  color: var(--c-fg);
+  background:
+    linear-gradient(100deg, var(--x-alt-1) 38%, var(--x-alt-2) 62%) padding-box,
+    linear-gradient(180deg, var(--x-alt-edge-1), var(--x-alt-edge-2)) border-box;
+}
+.app .btn-sm { border-radius: 10px; font-size: 14px; }
+.app .btn-lg { height: 52px; border-radius: 14px; font-size: 19px; }
+.app .btn-primary::after {
+  content: "";
+  position: absolute;
+  inset-block: -2px;
+  left: -60%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, var(--x-shine), transparent);
+  transform: skewX(-20deg);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .app .btn-primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.2); box-shadow: 0 0 0 1px var(--x-halo), 0 0 26px -2px var(--x-halo); }
+  .app .btn-primary:hover:not(:disabled)::after { left: 130%; transition: left 0.8s ease; }
+  .app :is(.btn-ghost, .btn-outline):hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.12); box-shadow: 0 0 20px -4px var(--x-halo-alt); }
+}
+.app :is(a, button, summary, input:not(.input)):focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+
+/* Champs */
+.app .input { border-radius: 12px; background-color: var(--c-inner); font-size: 15px; }
+.app .label { font-size: 14px; font-weight: 400; color: var(--x-soft); }
+
+.app input[type="checkbox"] {
+  appearance: none;
+  border: 1.5px solid var(--c-accent);
+  border-radius: 5px;
+  background: var(--c-inner) center / 14px no-repeat;
+  cursor: pointer;
+}
+.app input[type="checkbox"]:checked {
+  background-color: var(--c-accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2304102a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10.5l3.5 3.5L16 5.5'/%3E%3C/svg%3E");
+}
+
+/* Onglets (durée, protocole) */
+.app .seg { display: inline-flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 4px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-inner); }
+.app .seg > button { height: 34px; flex-shrink: 0; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 500; white-space: nowrap; color: var(--c-muted); transition: color 0.2s; }
+.app .seg > button:hover { color: var(--c-fg); }
+.app .seg > button[aria-selected="true"] {
+  font-weight: 700;
+  color: var(--x-go-text-2);
+  box-shadow: inset 0 1px 0 var(--x-go-edge-1);
+  background:
+    linear-gradient(100deg, var(--x-go-1), var(--x-go-2)) border-box;
+}
+
+@media (max-width: 480px) { .app .seg > button { padding: 0 9px; font-size: 14px; } }
+
+/* Cartes à choisir (nombre d'IP, durée de prolongation) */
+.app .opt {
+  border: 1.5px solid transparent;
+  border-radius: 16px;
+  background:
+    linear-gradient(112deg, var(--x-card), var(--x-card-mid) 50%, var(--x-card)) padding-box,
+    linear-gradient(180deg, var(--x-edge-1), var(--x-edge-2) 70%) border-box;
+  transition: transform 0.2s ease, box-shadow 0.3s ease;
+}
+.app .opt:hover { box-shadow: 0 0 22px -8px var(--x-halo-alt); }
+.app .opt:is([aria-pressed="true"], :has(:checked)) {
+  background:
+    linear-gradient(112deg, var(--x-on-1), var(--x-on-2) 50%, var(--x-on-1)) padding-box,
+    linear-gradient(180deg, var(--c-accent), var(--x-go-edge-1) 70%) border-box;
+  box-shadow: 0 0 28px -8px var(--x-halo);
+}
+.app .band { background: linear-gradient(100deg, var(--x-go-1), var(--x-go-2)); color: var(--x-go-text-2); }
+
+/* Texte en dégradé : seulement si le navigateur sait le faire. Sinon (vieux téléphones) le texte reste en couleur unie, lisible. */
+@supports (background: linear-gradient(#000, #000) text) {
+  .app :is(.btn-primary, .btn-ghost, .btn-outline, .logo-ip, .logo-viral),
+  .app .seg > button[aria-selected="true"] { -webkit-text-fill-color: transparent; }
+  .app .logo-ip { background: linear-gradient(100deg, var(--x-blue-1), var(--x-blue-2) 50%, var(--x-blue-1)) text; }
+  .app .logo-viral { background: linear-gradient(115deg, var(--x-metal-1), var(--x-metal-2) 30%, var(--x-metal-2) 66%, var(--x-metal-1)) text; }
+  .app .btn-primary {
+    background:
+      linear-gradient(100deg, var(--x-go-text-1) 20%, var(--x-go-text-2) 50%, var(--x-go-text-1) 80%) text,
+      linear-gradient(100deg, var(--x-go-1) 38%, var(--x-go-2) 62%) padding-box,
+      linear-gradient(180deg, var(--x-go-edge-1), var(--x-go-edge-2)) border-box;
+  }
+  .app :is(.btn-ghost, .btn-outline) {
+    background:
+      linear-gradient(115deg, var(--x-metal-1), var(--x-metal-2) 35%, var(--x-metal-2) 65%, var(--x-metal-1)) text,
+      linear-gradient(100deg, var(--x-alt-1) 38%, var(--x-alt-2) 62%) padding-box,
+      linear-gradient(180deg, var(--x-alt-edge-1), var(--x-alt-edge-2)) border-box;
+  }
+  .app .seg > button[aria-selected="true"] {
+    background:
+      linear-gradient(100deg, var(--x-go-text-1), var(--x-go-text-2) 50%, var(--x-go-text-1)) text,
+      linear-gradient(100deg, var(--x-go-1), var(--x-go-2)) border-box;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app :is(.btn-primary, .btn-ghost, .btn-outline, .opt) { transition: none; }
+  .app .btn-primary::after { display: none; }
+}

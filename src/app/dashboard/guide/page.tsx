@@ -53,9 +53,9 @@ export default async function Guide() {
 
 function Block({ id, n, title, children }: { id: string; n: number; title: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="panel scroll-mt-24 space-y-3 text-[15px] leading-relaxed text-fg">
-      <h2 className="flex items-center gap-3 font-semibold text-fg">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-cta text-xs font-bold text-white">{n}</span>{title}
+    <section id={id} className="panel scroll-mt-24 space-y-3 text-[15px] leading-relaxed text-(--x-soft)">
+      <h2 className="flex items-start gap-3">
+        <span className="tile flex size-7 shrink-0 items-center justify-center rounded-lg text-sm font-bold">{n}</span><span className="section-title">{title}</span>
       </h2>
       {children}
     </section>

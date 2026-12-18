@@ -1,11 +1,11 @@
 import Link from "next/link";
 
-/** Logo texte, fidèle au logo fourni : « IP » gras en bleu, « VIRAL » fin en bleu nuit. */
+/** Logo texte : « IP » gras en bleu, « VIRAL » fin en bleu nuit (en dégradés dans l'espace client, voir .app). */
 export function Logo({ className = "text-[22px]", href = "/" }: { className?: string; href?: string }) {
   return (
-    <Link href={href} aria-label="IPviral, accueil" className={`leading-none tracking-[0.02em] ${className}`}>
-      <b className="font-extrabold text-brand">IP</b>
-      <span className="font-normal text-fg">VIRAL</span>
+    <Link href={href} aria-label="IPviral, accueil" className={`logo leading-none tracking-[0.02em] ${className}`}>
+      <b className="logo-ip font-extrabold text-brand">IP</b>
+      <span className="logo-viral font-normal text-fg">VIRAL</span>
     </Link>
   );
 }
@@ -60,7 +60,7 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "
     error: "border-red-500/60 bg-red-500/10 text-red-700 dark:text-red-400",
     ok: "border-emerald-500/60 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   }[tone];
-  return <div className={`flex items-start gap-3 rounded-lg border px-4 py-2.5 text-sm ${cls}`}><Icon name="info" size={18} className="mt-px shrink-0" /><div className="min-w-0">{children}</div></div>;
+  return <div className={`flex items-start gap-3 rounded-xl border px-4 py-2.5 text-sm ${cls}`}><Icon name="info" size={18} className="mt-px shrink-0" /><div className="min-w-0">{children}</div></div>;
 }
 
 export function PageTitle({ title, sub, action }: { title: string; sub?: string; action?: React.ReactNode }) {
@@ -75,20 +75,18 @@ export function PageTitle({ title, sub, action }: { title: string; sub?: string;
   );
 }
 
-/** Lien discret avec flèche « ouvrir », comme les liens d'aide en haut à droite des pages IPRoyal. */
+/** Lien d'aide en haut à droite des pages. */
 export function HelpLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-1.5 text-sm font-medium text-fg hover:text-accent">
-      {children}<Icon name="external" size={16} />
-    </Link>
+    <Link href={href} className="btn-ghost">{children}</Link>
   );
 }
 
-/** Pastille ronde d'icône des cartes produit. */
-export function IconBadge({ name, size = 40 }: { name: IconName; size?: number }) {
+/** Carré d'icône des cartes produit. */
+export function IconBadge({ name, size = 44 }: { name: IconName; size?: number }) {
   return (
-    <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-cta/15 text-accent" style={{ width: size, height: size }}>
-      <Icon name={name} size={Math.round(size * 0.5)} />
+    <span className="inline-flex shrink-0 items-center justify-center rounded-[10px] tile" style={{ width: size, height: size }}>
+      <Icon name={name} size={Math.round(size * 0.55)} />
     </span>
   );
 }
