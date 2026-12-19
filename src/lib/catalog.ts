@@ -54,3 +54,7 @@ export function normalizeCatalog(p: RawProduct, fetchedAt: string, source: Catal
 export const findCountry = (cat: Catalog, code: string) => cat.countries.find((c) => c.code === code);
 export const findCity = (c: Country | undefined, name: string | null | undefined) => (name ? c?.cities.find((x) => x.name === name) : undefined);
 export const findPlan = (cat: Catalog, days: number) => cat.plans.find((p) => p.days === days);
+
+/** Version allégée pour les pages publiques : pays et noms des villes en stock. */
+export const explorerCountries = (cat: Catalog) =>
+  cat.countries.map((c) => ({ code: c.code, name: c.name, inStock: c.inStock, cities: c.cities.filter((x) => x.inStock).map((x) => x.name) }));

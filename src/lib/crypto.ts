@@ -25,4 +25,8 @@ export function decrypt(enc: string) {
   return Buffer.concat([d.update(Buffer.from(data, "base64")), d.final()]).toString("utf8");
 }
 
+/** Mots de passe des proxies. Les anciens, enregistrés en clair, restent lisibles jusqu'à leur chiffrement par la tâche quotidienne. */
+export const isSealed = (s: string) => /^v1:[^:]+:[^:]+:/.test(s);
+export const unseal = (s: string) => (isSealed(s) ? decrypt(s) : s);
+
 export const maskKey = (k: string) => (k.length <= 8 ? "••••" : `${k.slice(0, 4)}••••${k.slice(-4)}`);

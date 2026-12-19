@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { logoutAction } from "@/app/actions";
+import { logoutAction } from "@/app/auth-actions";
 import { Icon } from "./ui";
 
 /** Menu du compte en haut à droite : initiale (et email dans l'espace client), puis profil, admin et déconnexion. */

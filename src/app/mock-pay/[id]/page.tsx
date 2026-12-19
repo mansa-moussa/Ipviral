@@ -21,7 +21,7 @@ export default async function MockPay({ params }: { params: Promise<{ id: string
 
   return (
     <div className="mx-auto max-w-sm px-5 py-24">
-      <div className="card space-y-5 p-8 text-center">
+      <div className="panel space-y-5 text-center">
         <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Guichet de test</p>
         <p className="text-3xl font-bold">{formatFcfa(order.amountFcfa)}</p>
         <form action={settle} className="grid gap-2">

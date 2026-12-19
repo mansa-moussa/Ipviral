@@ -15,9 +15,88 @@ model User {
   googleId     String?   @unique
   role         Role      @default(USER)
   createdAt    DateTime  @default(now())
+  country           String?
+  emailVerifiedAt   DateTime?
+  passwordChangedAt DateTime?
+  // Double authentification (application du type Google Authenticator). Secret chiffré.
+  totpSecretEnc     String?
+  totpEnabledAt     DateTime?
+  totpLastStep      Int?      // dernier code accepté : un code ne sert qu'une fois
+  notifyExpiry      Boolean   @default(true)
+  notifyLogin       Boolean   @default(true)
+  deletedAt         DateTime? // compte supprimé : données personnelles effacées, commandes conservées
   orders       Order[]
   proxies      Proxy[]
   replacements ReplacementRequest[]
+  sessions      Session[]
+  events        SecurityEvent[]
+  codes         AuthCode[]
+  recoveryCodes RecoveryCode[]
+}
+
+/// Une ligne par appareil connecté. Le navigateur garde le jeton, la base n'en garde que l'empreinte.
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now()) // moment où l'identité a été prouvée
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Activité du compte montrée au client : connexions, changements de mot de passe, etc.
+model SecurityEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// Codes et liens à usage unique envoyés par email (vérification, changement d'adresse, mot de passe oublié).
+model AuthCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // VERIFY_EMAIL | CHANGE_EMAIL | RESET_PASSWORD
+  codeHash  String
+  email     String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, kind])
+  @@index([codeHash])
+}
+
+model RecoveryCode {
+  id       String    @id @default(cuid())
+  userId   String
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash String
+  usedAt   DateTime?
+
+  @@index([userId])
+}
+
+/// Limites de tentatives, en base pour survivre aux redémarrages du serveur.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }
 
 enum Role {
@@ -183,4 +262,17 @@ model Setting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+/// Messages envoyés depuis la page Support, lus dans l'admin.
+model SupportMessage {
+  id        String    @id @default(cuid())
+  email     String
+  subject   String
+  message   String
+  userId    String?
+  createdAt DateTime  @default(now())
+  handledAt DateTime?
+
+  @@index([handledAt, createdAt])
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 /** Logo texte : « IP » gras en bleu, « VIRAL » fin en bleu nuit (en dégradés dans l'espace client, voir .app). */
 export function Logo({ className = "text-[22px]", href = "/" }: { className?: string; href?: string }) {
   return (
-    <Link href={href} aria-label="IPviral, accueil" className={`logo leading-none tracking-[0.02em] ${className}`}>
+    <Link href={href} aria-label="IPviral, accueil" className={`logo leading-none tracking-[-0.03em] ${className}`}>
       <b className="logo-ip font-extrabold text-brand">IP</b>
       <span className="logo-viral font-normal text-fg">VIRAL</span>
     </Link>
@@ -11,7 +11,8 @@ export function Logo({ className = "text-[22px]", href = "/" }: { className?: st
 }
 
 export type IconName = "check" | "arrow" | "grid" | "plus" | "list" | "server" | "copy" | "download" | "refresh" | "alert" | "back" | "shield" | "clock" | "globe" | "user" | "logout" | "settings"
-  | "home" | "orders" | "pin" | "info" | "search" | "down" | "up" | "external" | "bolt" | "moon" | "sun" | "menu" | "close";
+  | "home" | "orders" | "pin" | "info" | "search" | "down" | "up" | "external" | "bolt" | "moon" | "sun" | "menu" | "close"
+  | "eye" | "eyeOff" | "phone" | "laptop" | "mail" | "lock" | "key" | "bell" | "trash" | "chat";
 const PATHS: Record<IconName, string> = {
   check: "M4 10.5l3.5 3.5L16 5.5",
   arrow: "M5 10h10m-4-4 4 4-4 4",
@@ -43,6 +44,16 @@ const PATHS: Record<IconName, string> = {
   sun: "M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2v1.5M10 16.5V18M2 10h1.5M16.5 10H18M4.3 4.3l1.1 1.1M14.6 14.6l1.1 1.1M4.3 15.7l1.1-1.1M14.6 5.4l1.1-1.1",
   menu: "M3.5 5.5h13M3.5 10h13M3.5 14.5h13",
   close: "M5 5l10 10M15 5 5 15",
+  eye: "M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10zM10 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
+  eyeOff: "M3 3l14 14M8.3 4.7A8 8 0 0 1 10 4.5c5 0 8 5.5 8 5.5a14 14 0 0 1-2.3 2.9M12 12a2.6 2.6 0 0 1-4-3.3M5.2 6.4A14 14 0 0 0 2 10s3 5.5 8 5.5a8 8 0 0 0 3.4-.8",
+  phone: "M6.5 2.5h7a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zM9 15h2",
+  laptop: "M4.5 4.5h11v8h-11zM2.5 15.5h15",
+  mail: "M3 5h14v10H3zM3 5.5l7 5.5 7-5.5",
+  lock: "M5 9h10v7.5H5zM7 9V6.5a3 3 0 0 1 6 0V9",
+  key: "M7 8.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM10 9.7l6.5-6.2M13.5 6.3l2 2",
+  bell: "M5 13.5V9a5 5 0 0 1 10 0v4.5l1.5 1.5h-13zM8.5 17.5h3",
+  trash: "M4 5.5h12M8 5.5v-2h4v2M5.5 5.5l.7 11h7.6l.7-11",
+  chat: "M3.5 4.5h13v9h-7l-3.5 3v-3H3.5z",
 };
 
 export function Icon({ name, size = 18, className = "" }: { name: IconName; size?: number; className?: string }) {
@@ -91,10 +102,19 @@ export function IconBadge({ name, size = 44 }: { name: IconName; size?: number }
   );
 }
 
+/** Disponibilité d'un pays ou d'une ville. */
+export function Stock({ on = true, className = "" }: { on?: boolean; className?: string }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium whitespace-nowrap ${on ? "text-emerald-700 dark:text-emerald-400" : "text-muted"} ${className}`}>
+      <span aria-hidden className={`size-[7px] rounded-full ${on ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,.8)]" : "bg-faint"}`} />{on ? "En stock" : "Rupture"}
+    </span>
+  );
+}
+
 /** Drapeau SVG (bibliothèque flag-icons). Codes non ISO (pays sans code connu) : globe neutre. */
 export function Flag({ code, size = "md", dim = false }: { code: string; size?: "sm" | "md" | "lg"; dim?: boolean }) {
   const cc = code.slice(0, 2).toLowerCase();
-  const box = { sm: "h-3.5 w-5", md: "h-5 w-7", lg: "h-6 w-8" }[size];
+  const box = { sm: "h-3.5 !w-5", md: "h-5 !w-7", lg: "h-6 !w-8" }[size];
   if (!/^[a-z]{2}$/.test(cc) || code.length !== 2) {
     return <span className={`inline-flex ${box} items-center justify-center rounded-[3px] bg-raised text-muted`}><Icon name="globe" size={12} /></span>;
   }

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { renewAction, replaceAction } from "@/app/actions";
+import { fold } from "@/lib/text";
+import { ShowMore, useShowMore } from "./ShowMore";
 import { SubmitForm } from "./SubmitForm";
 import { Flag, Icon } from "./ui";
 
@@ -41,8 +43,9 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
     return FORMATS[format].fmt!(p.ip, port, p.username, p.password);
   };
   const active = proxies.filter((p) => p.status === "ACTIVE");
-  const needle = q.trim().toLowerCase();
-  const shown = proxies.filter((p) => (!status || p.status === status) && (!needle || p.ip.includes(needle) || `${p.city ?? ""} ${p.country}`.toLowerCase().includes(needle)));
+  const needle = fold(q);
+  const shown = proxies.filter((p) => (!status || p.status === status) && (!needle || p.ip.includes(q.trim()) || fold(`${p.city ?? ""} ${p.country}`).includes(needle)));
+  const more = useShowMore(shown, 25, expanded);
   const download = () => {
     const blob = new Blob([active.map(line).join("\n") + "\n"], { type: "text/plain" });
     const a = document.createElement("a");
@@ -62,7 +65,7 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="label">Rechercher par IP ou par pays</span>
+          <span className="label">Rechercher par IP, pays ou ville</span>
           <span className="relative block">
             <input value={q} onChange={(e) => setQ(e.target.value)} className="input pr-10" />
             <Icon name="search" size={18} className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-muted" />
@@ -100,7 +103,7 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
           <span>IP</span><span>Localisation</span><span>Expire le</span><span>Statut</span><span />
         </div>
         {shown.length === 0 && <p className="px-4 py-8 text-center text-sm text-muted">Aucune IP ne correspond.</p>}
-        {shown.map((p) => {
+        {more.items.map((p) => {
           const soon = p.status === "ACTIVE" && p.daysLeft <= 3;
           const isOpen = expanded === p.id;
           return (
@@ -165,6 +168,7 @@ export function ProxyList({ proxies }: { proxies: ProxyRow[] }) {
             </div>
           );
         })}
+        <ShowMore {...more} />
       </div>
     </div>
   );

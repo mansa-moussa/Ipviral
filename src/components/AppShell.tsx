@@ -1,9 +1,8 @@
 "use client";
 
-import { Inter_Tight } from "next/font/google";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { THEME_COOKIE } from "@/lib/theme";
 import { AccountMenu } from "./AccountMenu";
 import { Icon, Logo, type IconName } from "./ui";
@@ -20,8 +19,18 @@ const CLIENT_NAV: NavEntry[] = [
   { href: "/dashboard/compte", label: "Paramètres", icon: "settings" },
 ];
 
-/** Police de l'espace client et de l'admin (les pages publiques gardent la leur). */
-const tight = Inter_Tight({ subsets: ["latin", "latin-ext"], variable: "--font-tight", display: "swap" });
+const ThemeContext = createContext<{ dark: boolean; setDark: (dark: boolean) => void }>({ dark: true, setDark: () => {} });
+
+/** Choix de l'apparence dans les paramètres, relié au bouton de l'en-tête. */
+export function ThemeChoice() {
+  const { dark, setDark } = useContext(ThemeContext);
+  return (
+    <div role="group" aria-label="Apparence" className="seg">
+      <button type="button" aria-pressed={dark} onClick={() => setDark(true)}>Sombre</button>
+      <button type="button" aria-pressed={!dark} onClick={() => setDark(false)}>Clair</button>
+    </div>
+  );
+}
 
 type Props = {
   email: string;
@@ -40,19 +49,18 @@ type Props = {
 export function AppShell({ email, name = null, isAdmin = false, dark: initialDark = true, nav, children }: Props) {
   const path = usePathname();
   const router = useRouter();
-  const [dark, setDark] = useState(initialDark);
+  const [dark, setDarkState] = useState(initialDark);
   const [open, setOpen] = useState(false);
   const [proxiesOpen, setProxiesOpen] = useState(true);
 
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
+  const setDark = (next: boolean) => {
+    setDarkState(next);
     document.cookie = `${THEME_COOKIE}=${next ? "dark" : "light"}; path=/; max-age=31536000; samesite=lax`;
   };
-  const isActive = (href: string) => !href.startsWith("#") && (href === "/dashboard" ? path === href : path.startsWith(href));
-  const theme = `app ${tight.variable} ${dark ? "dark " : ""}min-h-dvh bg-page text-fg`;
+  const isActive = (href: string) => (href === "/dashboard" || href === "/admin" ? path === href : path.startsWith(href));
+  const theme = `app shell ${dark ? "dark " : ""}min-h-dvh bg-page text-fg`;
   const moon = (
-    <button type="button" onClick={toggleTheme} aria-label={dark ? "Passer en mode clair" : "Passer en mode sombre"}
+    <button type="button" onClick={() => setDark(!dark)} aria-label={dark ? "Passer en mode clair" : "Passer en mode sombre"}
       className="inline-flex size-9 items-center justify-center rounded-lg text-fg hover:bg-raised">
       <Icon name={dark ? "sun" : "moon"} size={20} />
     </button>
@@ -61,7 +69,7 @@ export function AppShell({ email, name = null, isAdmin = false, dark: initialDar
   if (path === "/dashboard/buy") {
     return (
       <div className={theme}>
-        <div className="mx-auto max-w-[1112px] px-5 pt-6">
+        <div className="mx-auto min-h-[calc(100dvh-80px)] max-w-[1112px] px-5 pt-6">
           <div className="flex items-center justify-between gap-4">
             <button type="button" onClick={() => (window.history.length > 1 ? router.back() : router.push("/dashboard"))}
               className="inline-flex items-center gap-1 text-base font-medium text-fg hover:text-accent">
@@ -86,6 +94,7 @@ export function AppShell({ email, name = null, isAdmin = false, dark: initialDar
   );
 
   return (
+    <ThemeContext.Provider value={{ dark, setDark }}>
     <div className={`${theme} flex`}>
       {open && <button type="button" aria-label="Fermer le menu" onClick={() => setOpen(false)} className="fixed inset-0 z-40 bg-black/60 lg:hidden" />}
       <aside className={`${open ? "fixed inset-y-0 left-0 z-50 flex" : "hidden"} h-dvh w-[248px] shrink-0 flex-col overflow-y-auto border-r border-line bg-page px-3 pt-2 pb-6 lg:sticky lg:top-0 lg:z-auto lg:flex`}>
@@ -127,6 +136,7 @@ export function AppShell({ email, name = null, isAdmin = false, dark: initialDar
         <Footer />
       </div>
     </div>
+    </ThemeContext.Provider>
   );
 }
 
@@ -135,7 +145,9 @@ function Footer() {
     <footer className="w-full px-5 sm:px-8">
       <div className="mx-auto flex max-w-[1072px] flex-wrap items-center justify-between gap-4 py-6 text-sm text-muted">
       <span>IPviral © {new Date().getFullYear()}</span>
-      <span className="flex gap-6">
+      <span className="flex flex-wrap gap-x-6 gap-y-2">
+        <Link href="/support" className="hover:text-fg">Support</Link>
+        <Link href="/confidentialite" className="hover:text-fg">Confidentialité</Link>
         <Link href="/cgu" className="hover:text-fg">Conditions d&apos;utilisation</Link>
         <Link href="/remboursement" className="hover:text-fg">Remboursement</Link>
       </span>

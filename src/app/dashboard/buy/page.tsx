@@ -6,6 +6,8 @@ import { getPrices } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "Nouvelle commande" };
+
 export default async function Buy({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   await requireUser(`/dashboard/buy?${new URLSearchParams(sp)}`);
@@ -19,7 +21,6 @@ export default async function Buy({ searchParams }: { searchParams: Promise<Reco
     quantity: Math.min(MAX_QTY, Math.max(1, Math.round(Number(sp.quantity)) || 1)),
     days: findPlan(cat, days) ? days : (findPlan(cat, 30)?.days ?? cat.plans[0].days),
     clean: sp.clean === "1",
-    pickCountry: !wanted,
   };
   return <OrderConfigurator countries={cat.countries} plans={cat.plans} prices={prices} init={init} />;
 }

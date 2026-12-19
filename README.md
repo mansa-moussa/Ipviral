@@ -17,7 +17,7 @@ pour un horaire fixe, ajouter un Cron Job Render appelant `GET /api/cron/daily` 
 Dans Render → service `ipviral` → Environment :
 - `DEMO_MODE` = `false`, `PAYMENT_PROVIDER` = `moneroo`, `MONEROO_SECRET_KEY`, `MONEROO_WEBHOOK_SECRET`
   (URL du webhook à déclarer chez Moneroo : `https://<site>/api/webhooks/payment`) ;
-- `RESEND_API_KEY`, `EMAIL_FROM` ; `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (optionnel) ;
+- `RESEND_API_KEY` ou `BREVO_API_KEY`, avec `EMAIL_FROM` (expéditeur validé) : indispensable pour les codes, le mot de passe oublié et la livraison ; `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (optionnel) ;
 - variables IPRoyal / ProxyWing (voir `.env.example`), puis dans `/admin` : désactiver les comptes `*-Demo`
   et ajouter les vrais comptes avec leurs clés API.
 - Plan payant recommandé : l'offre gratuite met le site en veille (≈ 50 s au réveil) et la base gratuite expire après 30 jours.
@@ -48,7 +48,11 @@ Les emails sont affichés dans la console si `RESEND_API_KEY` est vide.
 | `src/lib/providers/index.ts` | **Routeur multi-comptes** : réservation atomique du solde, bascule, désactivation/réactivation auto |
 | `src/lib/providers/{iproyal,proxywing,mock}.ts` | Un client par compte (clé API déchiffrée à la volée) |
 | `src/lib/crypto.ts` | Chiffrement AES-256-GCM des clés API (`ENCRYPTION_KEY`) |
-| `src/app/api/auth/google/*` | Connexion Google (OAuth, state anti-CSRF) |
+| `src/app/api/auth/google/*` | Connexion Google (OAuth, state anti-CSRF, PKCE, association protégée) |
+| `src/lib/auth.ts`, `src/lib/security/*` | Sessions révocables en base, codes par email, double authentification, règles de mot de passe |
+| `src/app/auth-actions.ts`, `src/app/account-actions.ts` | Connexion, mot de passe oublié, paramètres du compte |
+| `src/middleware.ts`, `next.config.ts` | Politique de contenu (CSP) avec jeton par requête, en-têtes de sécurité |
+| `src/components/globe-scene.ts` | Globe 3D (three.js), chargé après la page, dessin fixe sans WebGL |
 | `src/app/api/webhooks/payment` | Webhook : signature HMAC → journal → re-vérification API → livraison |
 | `src/app/api/cron/daily` | Tâche quotidienne (Vercel Cron 08:00 UTC, `Authorization: Bearer $CRON_SECRET`) |
 
@@ -81,6 +85,4 @@ Les emails sont affichés dans la console si `RESEND_API_KEY` est vide.
 - [ ] **IPRoyal** : branché sur l'API revendeur réelle (catalogue synchronisé, commande, prolongation IP par IP). Pas de remplacement d'IP par API : il se fait à la main depuis l'admin. Faire un premier achat réel de 24 h pour valider.
 - [ ] **Moneroo** : revalider champs/statuts/en-tête de signature dans `src/lib/payments/moneroo.ts` ; configurer l'URL du webhook.
 - [ ] Google : créer l'identifiant OAuth (redirection `$APP_URL/api/auth/google/callback`) et renseigner `GOOGLE_CLIENT_ID/SECRET`.
-- [ ] Rate limiting distribué (Upstash) — l'actuel est en mémoire, par instance.
-- [ ] Chiffrer les mots de passe proxy en base (optionnel).
 - [ ] Faire relire les CGU / politique de remboursement par un juriste.

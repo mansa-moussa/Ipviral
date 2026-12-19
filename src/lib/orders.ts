@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { findCity, findCountry, findPlan } from "./catalog";
 import { getCatalog } from "./catalog-server";
 import { countryName } from "./countries";
+import { encrypt, unseal } from "./crypto";
 import { db } from "./db";
 import { alertAdmin, escapeHtml, sendEmail } from "./email";
 import { gateway } from "./payments";
@@ -177,7 +178,7 @@ async function saveProxies(order: { id: string; userId: string; countryCode: str
   const known = new Set(order.proxies.map((p) => p.ipAddress));
   const fresh = list.filter((p) => !known.has(p.ipAddress));
   await db.proxy.createMany({
-    data: fresh.map((p) => ({ ...p, providerAccountId: accountId, userId: order.userId, orderId: order.id, countryCode: order.countryCode, city: order.city })),
+    data: fresh.map((p) => ({ ...p, password: encrypt(p.password), providerAccountId: accountId, userId: order.userId, orderId: order.id, countryCode: order.countryCode, city: order.city })),
   });
 }
 
@@ -192,7 +193,7 @@ async function routeToManual(orderId: string) {
   const moved = await db.order.updateMany({ where: { id: orderId, status: "PAID", fulfillment: "NOT_STARTED" }, data: { fulfillment: "MANUAL_PENDING" } });
   if (moved.count === 1) {
     const what = order.type === "NEW" ? `${order.quantity} IP vierge(s) ${order.city ?? ""} ${countryName(order.countryCode)}, ${durationLabel(order.durationDays)}` : `prolongation de ${order.targetProxy!.ipAddress} (${durationLabel(order.durationDays)})`;
-    await alertAdmin(`À livrer manuellement : ${what}`, `Client : ${order.user.email}\nCommande : ${order.id}\nÀ traiter dans /admin, section « Livraisons manuelles ».`);
+    await alertAdmin(`À livrer manuellement : ${what}`, `Client : ${order.user.email}\nCommande : ${order.id}\nÀ traiter dans /admin.`);
     await sendEmail({
       to: order.user.email,
       subject: "Paiement reçu, préparation de votre commande",
@@ -212,7 +213,7 @@ export async function deliverManualIp(orderId: string, c: ManualCreds) {
   const expiresAt = new Date(Date.now() + order.durationDays * 86400000);
   const { ref, ...creds } = c;
   await db.proxy.create({
-    data: { ...creds, userId: order.userId, orderId: order.id, countryCode: order.countryCode, city: order.city, source: "MANUAL", isVip: order.cleanIp, externalOrderId: ref || "manual", expiresAt },
+    data: { ...creds, password: encrypt(creds.password), userId: order.userId, orderId: order.id, countryCode: order.countryCode, city: order.city, source: "MANUAL", isVip: order.cleanIp, externalOrderId: ref || "manual", expiresAt },
   });
   if (order.proxies.length + 1 >= order.quantity) {
     await db.order.update({ where: { id: order.id }, data: { fulfillment: "DONE" } });
@@ -247,7 +248,7 @@ async function sendDeliveryEmail(orderId: string) {
   const cname = countryName(o.countryCode);
   const url = `${appUrl()}/dashboard`;
   if (o.type === "NEW") {
-    const rows = o.proxies.map((p) => `<li>${p.city ? `${escapeHtml(p.city)} : ` : ""}${p.isVip ? "IP vierge : " : ""}<code>${p.ipAddress}:${p.httpPort}:${escapeHtml(p.username)}:${escapeHtml(p.password)}</code> (HTTP), SOCKS5 port ${p.socksPort}</li>`).join("");
+    const rows = o.proxies.map((p) => `<li>${p.city ? `${escapeHtml(p.city)} : ` : ""}${p.isVip ? "IP vierge : " : ""}<code>${p.ipAddress}:${p.httpPort}:${escapeHtml(p.username)}:${escapeHtml(unseal(p.password))}</code> (HTTP), SOCKS5 port ${p.socksPort}</li>`).join("");
     await sendEmail({ to: o.user.email, subject: `Vos ${o.quantity} proxy(s) ${cname} sont prêts`, html: `<p>Merci pour votre achat !</p><ul>${rows}</ul><p>Remplacement gratuit sous 24h si une IP est bloquée : <a href="${url}">votre espace</a>.</p>` });
   } else {
     await sendEmail({ to: o.user.email, subject: `IP ${o.targetProxy!.ipAddress} prolongée`, html: `<p>Votre IP ${o.targetProxy!.ipAddress} est prolongée jusqu'au ${o.targetProxy!.expiresAt.toLocaleDateString("fr-FR")}.</p><p><a href="${url}">Voir mes proxies</a></p>` });
@@ -275,14 +276,14 @@ export async function replaceProxy(userId: string, proxyId: string, reason?: str
     if (!proxy.providerAccountId) throw new Error("IP manuelle : remplacement via le support");
     const n = await replaceOnAccount(proxy.providerAccountId, proxy.externalOrderId);
     await db.$transaction([
-      db.proxy.update({ where: { id: proxyId }, data: { ipAddress: n.ipAddress, httpPort: n.httpPort, socksPort: n.socksPort, username: n.username, password: n.password, externalOrderId: n.externalOrderId } }),
+      db.proxy.update({ where: { id: proxyId }, data: { ipAddress: n.ipAddress, httpPort: n.httpPort, socksPort: n.socksPort, username: n.username, password: encrypt(n.password), externalOrderId: n.externalOrderId } }),
       db.replacementRequest.update({ where: { id: req.id }, data: { status: "DONE", newIp: n.ipAddress } }),
     ]);
     return "done";
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (e instanceof ProviderError && e.kind === "UNSUPPORTED") {
-      await alertAdmin("Remplacement d'IP à faire", `Client : ${proxy.user.email}\nIP : ${proxy.ipAddress} (commande fournisseur ${proxy.externalOrderId})\nMotif : ${reason ?? "-"}\nObtenez une nouvelle IP auprès du support du fournisseur puis saisissez-la dans /admin, section « Demandes de remplacement ».`);
+      await alertAdmin("Remplacement d'IP à faire", `Client : ${proxy.user.email}\nIP : ${proxy.ipAddress} (commande fournisseur ${proxy.externalOrderId})\nMotif : ${reason ?? "-"}\nObtenez une nouvelle IP auprès du support du fournisseur puis saisissez-la dans /admin.`);
       return "pending";
     }
     // On rend le droit au remplacement au client : l'échec n'est pas de son fait.
@@ -301,7 +302,7 @@ export async function completeReplacement(requestId: string, c: ManualCreds) {
   if (req.status !== "PENDING") throw new Error("Demande déjà traitée");
   const { ref, ...creds } = c;
   await db.$transaction([
-    db.proxy.update({ where: { id: req.proxyId }, data: { ...creds, ...(ref ? { externalOrderId: ref } : {}) } }),
+    db.proxy.update({ where: { id: req.proxyId }, data: { ...creds, password: encrypt(creds.password), ...(ref ? { externalOrderId: ref } : {}) } }),
     db.replacementRequest.update({ where: { id: req.id }, data: { status: "DONE", newIp: creds.ipAddress } }),
   ]);
   await sendEmail({

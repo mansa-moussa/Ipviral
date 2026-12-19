@@ -1,69 +1,30 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { endSession, hashPassword, requireAdmin, requireUser, startSession, verifyPassword } from "@/lib/auth";
+import { logEvent, requireAdmin, requireUser, revokeSessions } from "@/lib/auth";
 import { getCatalog } from "@/lib/catalog-server";
 import { db } from "@/lib/db";
 import { completeManualRenewal, completeReplacement, deliverManualIp, fulfillOrder, replaceProxy, startCheckout } from "@/lib/orders";
-import { setPrices } from "@/lib/settings";
+import { setPrices, setSupport } from "@/lib/settings";
+import { securityEmail, sendEmail } from "@/lib/email";
 import { encrypt } from "@/lib/crypto";
-import { isBootstrapAdmin } from "@/lib/env";
 import { syncBalances } from "@/lib/providers";
 import { rateLimit } from "@/lib/ratelimit";
+import { mustVerifyEmail } from "@/lib/security/codes";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
-async function clientIp() {
-  const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
-}
-const safeNext = (n: unknown) => (typeof n === "string" && n.startsWith("/") && !n.startsWith("//") ? n : "/dashboard");
-
-const credentials = z.object({
-  email: z.string().trim().toLowerCase().email("Email invalide"),
-  password: z.string().min(8, "8 caractères minimum").max(200),
-});
-
-export async function registerAction(_: FormState, fd: FormData): Promise<FormState> {
-  if (!rateLimit(`register:${await clientIp()}`, 5, 15 * 60_000)) return { error: "Trop de tentatives, réessayez dans 15 minutes." };
-  const parsed = credentials.safeParse({ email: fd.get("email"), password: fd.get("password") });
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-  if (fd.get("cgu") !== "on") return { error: "Vous devez accepter les CGU." };
-  const exists = await db.user.findUnique({ where: { email: parsed.data.email } });
-  if (exists) return { error: "Un compte existe déjà avec cet email." };
-  const user = await db.user.create({
-    data: { email: parsed.data.email, passwordHash: await hashPassword(parsed.data.password), role: isBootstrapAdmin(parsed.data.email) ? "ADMIN" : "USER" },
-  });
-  await startSession(user.id);
-  redirect(safeNext(fd.get("next")));
-}
-
-export async function loginAction(_: FormState, fd: FormData): Promise<FormState> {
-  const parsed = credentials.safeParse({ email: fd.get("email"), password: fd.get("password") });
-  if (!parsed.success) return { error: "Email ou mot de passe incorrect." };
-  const ip = await clientIp();
-  if (!rateLimit(`login:${ip}`, 10, 15 * 60_000) || !rateLimit(`login:${parsed.data.email}`, 5, 15 * 60_000))
-    return { error: "Trop de tentatives, réessayez dans 15 minutes." };
-  const user = await db.user.findUnique({ where: { email: parsed.data.email } });
-  if (!user?.passwordHash || !(await verifyPassword(parsed.data.password, user.passwordHash))) return { error: "Email ou mot de passe incorrect." };
-  if (user.role !== "ADMIN" && isBootstrapAdmin(user.email)) await db.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
-  await startSession(user.id);
-  redirect(safeNext(fd.get("next")));
-}
-
-export async function logoutAction() {
-  await endSession();
-  redirect("/");
-}
-
 export async function checkoutAction(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser("/dashboard/buy");
-  if (!rateLimit(`checkout:${user.id}`, 10, 10 * 60_000)) return { error: "Trop de commandes en peu de temps, patientez quelques minutes." };
+  if (!(await rateLimit(`checkout:${user.id}`, 10, 10 * 60_000))) return { error: "Trop de commandes en peu de temps, patientez quelques minutes." };
   const countryCode = String(fd.get("country") ?? "");
+  if (await mustVerifyEmail(user)) {
+    const back = new URLSearchParams(["country", "city", "quantity", "days", "clean"].flatMap((k) => (fd.get(k) ? [[k, String(fd.get(k))]] : [])));
+    redirect(`/verification?next=${encodeURIComponent(`/dashboard/buy?${back}`)}`);
+  }
   let url: string;
   try {
     url = await startCheckout({
@@ -89,14 +50,15 @@ async function notePaymentError(e: unknown) {
 function clientError(e: unknown, isAdmin = false): string {
   const msg = e instanceof Error ? e.message : "";
   if (isAdmin && msg) return msg;
-  // Les erreurs techniques de la passerelle restent dans les logs, le client voit un message simple.
-  if (!msg || msg.startsWith("Moneroo")) return "Le paiement n'a pas pu démarrer. Réessayez dans un instant ou contactez le support.";
+  // Les erreurs techniques (passerelle, base de données, réseau) restent dans les logs, le client voit un message simple.
+  if (!msg || msg.startsWith("Moneroo") || (e as Error).constructor !== Error) return "Le paiement n'a pas pu démarrer. Réessayez dans un instant ou contactez le support.";
   return msg;
 }
 
 export async function renewAction(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
-  if (!rateLimit(`checkout:${user.id}`, 10, 10 * 60_000)) return { error: "Trop de demandes, patientez quelques minutes." };
+  if (!(await rateLimit(`checkout:${user.id}`, 10, 10 * 60_000))) return { error: "Trop de demandes, patientez quelques minutes." };
+  if (await mustVerifyEmail(user)) redirect(`/verification?next=${encodeURIComponent("/dashboard/proxies")}`);
   let url: string;
   try {
     url = await startCheckout({ user, type: "RENEW", countryCode: "", quantity: 1, durationDays: Number(fd.get("days")), targetProxyId: String(fd.get("proxyId")) });
@@ -110,7 +72,7 @@ export async function renewAction(_: FormState, fd: FormData): Promise<FormState
 
 export async function replaceAction(_: FormState, fd: FormData): Promise<FormState> {
   const user = await requireUser();
-  if (!rateLimit(`replace:${user.id}`, 3, 60 * 60_000)) return { error: "Trop de demandes de remplacement." };
+  if (!(await rateLimit(`replace:${user.id}`, 3, 60 * 60_000))) return { error: "Trop de demandes de remplacement." };
   let r: "done" | "pending";
   try {
     r = await replaceProxy(user.id, String(fd.get("proxyId")), String(fd.get("reason") ?? ""));
@@ -129,7 +91,7 @@ export async function adminRetryAction(fd: FormData) {
   // Relance manuelle : on remet le compteur pour ne pas être bloqué par la limite d'essais auto.
   await db.order.updateMany({ where: { id, status: "PAID", fulfillment: "FAILED" }, data: { fulfillmentTries: 0 } });
   await fulfillOrder(id);
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
 }
 
 export async function adminSetProxyStatusAction(fd: FormData) {
@@ -137,7 +99,7 @@ export async function adminSetProxyStatusAction(fd: FormData) {
   const status = String(fd.get("status"));
   if (status !== "ACTIVE" && status !== "SUSPENDED") return;
   await db.proxy.update({ where: { id: String(fd.get("proxyId")) }, data: { status } });
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
 }
 
 const vipSchema = z.object({
@@ -159,9 +121,9 @@ export async function adminAssignVipAction(_: FormState, fd: FormData): Promise<
   const { email, providerRef, ...p } = parsed.data;
   const user = await db.user.findUnique({ where: { email } });
   if (!user) return { error: "Aucun client avec cet email." };
-  await db.proxy.create({ data: { ...p, userId: user.id, source: "MANUAL", isVip: true, externalOrderId: providerRef || "manual" } });
-  revalidatePath("/admin");
-  return { ok: `IP VIP ${p.ipAddress} attribuée à ${email}.` };
+  await db.proxy.create({ data: { ...p, password: encrypt(p.password), userId: user.id, source: "MANUAL", isVip: true, externalOrderId: providerRef || "manual" } });
+  revalidatePath("/admin", "layout");
+  return { ok: `IP ${p.ipAddress} attribuée à ${email}.` };
 }
 
 
@@ -201,7 +163,7 @@ export async function adminAddAccountAction(_: FormState, fd: FormData): Promise
   }
   // Lecture immédiate du vrai solde de chaque compte (valide aussi les clés).
   const results = await syncBalances();
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
   const failed = results.filter((r) => added.includes(r.label) && r.error).map((r) => `${r.label} : ${r.error}`);
   const ok = results.filter((r) => added.includes(r.label) && !r.error).map((r) => `${r.label} (${r.balance} $)`);
   const parts = [ok.length && `Ajoutés : ${ok.join(", ")}.`, failed.length && `Clé à vérifier : ${failed.join(" ; ")}.`, skipped.length && `Ignorées : ${skipped.join(", ")}.`].filter(Boolean).join(" ");
@@ -227,13 +189,13 @@ export async function adminUpdateAccountAction(fd: FormData) {
     const priority = Number(fd.get("priority"));
     if (Number.isInteger(priority) && priority >= 0) await db.providerAccount.update({ where: { id }, data: { priority } });
   }
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
 }
 
 export async function adminSyncBalancesAction() {
   await requireAdmin();
   await syncBalances();
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
 }
 
 // ---------- Options payantes & livraisons manuelles ----------
@@ -278,14 +240,14 @@ export async function adminDeliverManualAction(_: FormState, fd: FormData): Prom
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Erreur" };
   }
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
   return { ok: `IP ${creds.ipAddress} livrée.` };
 }
 
 export async function adminCompleteRenewalAction(fd: FormData) {
   await requireAdmin();
   await completeManualRenewal(String(fd.get("orderId")));
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
 }
 
 export async function adminCompleteReplacementAction(_: FormState, fd: FormData): Promise<FormState> {
@@ -298,42 +260,50 @@ export async function adminCompleteReplacementAction(_: FormState, fd: FormData)
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Erreur" };
   }
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
   return { ok: `Nouvelle IP ${creds.ipAddress} livrée au client.` };
 }
 
-/* ---------- Paramètres du compte ---------- */
+// ---------- Clients, messages, réglages ----------
 
-export async function updateProfileAction(_: FormState, fd: FormData): Promise<FormState> {
-  const user = await requireUser("/dashboard/compte");
-  const name = String(fd.get("name") ?? "").trim().slice(0, 60);
-  await db.user.update({ where: { id: user.id }, data: { name: name || null } });
-  revalidatePath("/", "layout");
-  return { ok: "Nom enregistré." };
+/** Client qui a perdu son téléphone et ses codes de secours : l'admin retire la double authentification. */
+export async function adminResetTotpAction(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
+  const id = String(fd.get("userId"));
+  const user = await db.user.findUnique({ where: { id } });
+  if (!user || user.role === "ADMIN") return { error: "Compte non concerné." };
+  await db.$transaction([
+    db.user.update({ where: { id }, data: { totpEnabledAt: null, totpSecretEnc: null, totpLastStep: null } }),
+    db.recoveryCode.deleteMany({ where: { userId: id } }),
+  ]);
+  await revokeSessions(id);
+  await logEvent(id, "TOTP_OFF");
+  await securityEmail(user.email, "Double authentification retirée par le support", ["À votre demande, notre équipe a retiré la double authentification de votre compte. Réactivez-la depuis vos paramètres."]);
+  revalidatePath("/admin", "layout");
+  return { ok: "Retirée." };
 }
 
-export async function updateEmailAction(_: FormState, fd: FormData): Promise<FormState> {
-  const user = await requireUser("/dashboard/compte");
-  if (!rateLimit(`account:${user.id}`, 10, 10 * 60_000)) return { error: "Trop de tentatives, patientez quelques minutes." };
+export async function adminHandleMessageAction(fd: FormData) {
+  await requireAdmin();
+  const m = await db.supportMessage.findUnique({ where: { id: String(fd.get("id")) } });
+  if (m) await db.supportMessage.update({ where: { id: m.id }, data: { handledAt: m.handledAt ? null : new Date() } });
+  revalidatePath("/admin", "layout");
+}
+
+export async function adminSupportAction(_: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin();
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
-  if (!z.string().email().safeParse(email).success) return { error: "Adresse email invalide." };
-  const full = await db.user.findUniqueOrThrow({ where: { id: user.id } });
-  if (full.passwordHash && !(await verifyPassword(String(fd.get("password") ?? ""), full.passwordHash))) return { error: "Mot de passe incorrect." };
-  if (email === full.email) return { ok: "C'est déjà votre adresse." };
-  if (await db.user.findUnique({ where: { email } })) return { error: "Cette adresse est déjà utilisée par un autre compte." };
-  await db.user.update({ where: { id: user.id }, data: { email } });
+  const whatsapp = String(fd.get("whatsapp") ?? "").replace(/[^\d+ ]/g, "").trim();
+  if (email && !z.string().email().safeParse(email).success) return { error: "Adresse email invalide." };
+  if (whatsapp && !/^\+?\d{8,15}$/.test(whatsapp.replace(/ /g, ""))) return { error: "Numéro invalide. Écrivez-le avec l'indicatif du pays, par exemple +237 6 00 00 00 00." };
+  await setSupport({ email, whatsapp });
   revalidatePath("/", "layout");
-  return { ok: "Adresse email modifiée." };
+  return { ok: "Contact enregistré." };
 }
 
-export async function updatePasswordAction(_: FormState, fd: FormData): Promise<FormState> {
-  const user = await requireUser("/dashboard/compte");
-  if (!rateLimit(`account:${user.id}`, 10, 10 * 60_000)) return { error: "Trop de tentatives, patientez quelques minutes." };
-  const next = String(fd.get("next") ?? "");
-  if (next.length < 8) return { error: "Le nouveau mot de passe doit faire au moins 8 caractères." };
-  if (next !== String(fd.get("confirm") ?? "")) return { error: "Les deux mots de passe ne sont pas identiques." };
-  const full = await db.user.findUniqueOrThrow({ where: { id: user.id } });
-  if (full.passwordHash && !(await verifyPassword(String(fd.get("current") ?? ""), full.passwordHash))) return { error: "Mot de passe actuel incorrect." };
-  await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(next) } });
-  return { ok: "Mot de passe modifié." };
+export async function adminTestEmailAction(): Promise<FormState> {
+  const me = await requireAdmin();
+  const ok = await sendEmail({ to: me.email, subject: "Email de test IPviral", html: "<p>L'envoi d'emails fonctionne.</p>" });
+  revalidatePath("/admin", "layout");
+  return ok ? { ok: `Email envoyé à ${me.email}.` } : { error: "L'envoi a échoué. La réponse du service s'affiche ci-dessus." };
 }

@@ -1,7 +1,14 @@
+import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/AuthForm";
+import { AuthShell } from "@/components/AuthShell";
+import { currentUser } from "@/lib/auth";
 import { googleEnabled } from "@/lib/google";
+import { safeNext } from "@/lib/security/next";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
-  const sp = await searchParams;
-  return <div className="px-4"><AuthForm mode="register" next={sp.next} error={sp.error} google={googleEnabled()} /></div>;
+export const metadata = { title: "Créer un compte" };
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const { next } = await searchParams;
+  if (await currentUser()) redirect(safeNext(next));
+  return <AuthShell><AuthForm mode="register" next={next} google={googleEnabled()} /></AuthShell>;
 }

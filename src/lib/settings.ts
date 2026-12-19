@@ -43,3 +43,22 @@ export async function setPrices(p: Prices) {
     await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
   }
 }
+
+// ---------- Contact du support ----------
+
+export type Support = { email: string; whatsapp: string };
+let supportCache: { at: number; value: Support } | null = null;
+
+/** Coordonnées affichées sur le site. Relues toutes les minutes ; vides tant que l'admin ne les a pas saisies. */
+export async function getSupport(): Promise<Support> {
+  if (supportCache && Date.now() - supportCache.at < 60_000) return supportCache.value;
+  const rows = await db.setting.findMany({ where: { key: { in: ["support.email", "support.whatsapp"] } } }).catch(() => []);
+  const value = { email: rows.find((r) => r.key === "support.email")?.value ?? "", whatsapp: rows.find((r) => r.key === "support.whatsapp")?.value ?? "" };
+  supportCache = { at: Date.now(), value };
+  return value;
+}
+
+export async function setSupport(v: Support) {
+  for (const [key, value] of [["support.email", v.email], ["support.whatsapp", v.whatsapp]]) await db.setting.upsert({ where: { key }, update: { value }, create: { key, value } });
+  supportCache = null;
+}

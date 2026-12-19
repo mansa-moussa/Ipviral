@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { fold } from "@/lib/text";
+import { ShowMore, useShowMore } from "./ShowMore";
 import { StatusChip, type StatusTone } from "./OrderStatus";
 import { Flag, Icon, IconBadge } from "./ui";
 
@@ -13,16 +15,17 @@ export type OrderRow = {
 export function OrdersPanel({ rows, active }: { rows: OrderRow[]; active: number }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(rows.length > 0);
-  const needle = q.trim().toLowerCase();
-  const shown = needle ? rows.filter((r) => r.number.toLowerCase().includes(needle) || r.ips.some((ip) => ip.includes(needle))) : rows;
+  const needle = fold(q.replace("#", ""));
+  const shown = needle ? rows.filter((r) => fold(`${r.number} ${r.place}`).includes(needle) || r.ips.some((ip) => ip.includes(q.trim()))) : rows;
   const expanded = open || !!needle;
+  const more = useShowMore(shown, 20);
 
   return (
     <section className="space-y-6">
       <h2 className="section-title">Votre activité</h2>
       <label className="relative block w-full max-w-[348px]">
         <span className="sr-only">Rechercher</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher par numéro ou IP" className="input h-12 pr-11 text-base" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher : numéro, IP, pays" className="input h-12 pr-11 text-base" />
         <Icon name="search" size={22} className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-muted" />
       </label>
 
@@ -51,7 +54,7 @@ export function OrdersPanel({ rows, active }: { rows: OrderRow[]; active: number
                     </tr>
                   </thead>
                   <tbody>
-                    {shown.map((r) => (
+                    {more.items.map((r) => (
                       <tr key={r.id} className="border-t border-line [&>td]:px-3 [&>td]:py-3">
                         <td className="font-mono text-[13px]">#{r.number}</td>
                         <td className="whitespace-nowrap">{r.date}</td>
@@ -65,6 +68,7 @@ export function OrdersPanel({ rows, active }: { rows: OrderRow[]; active: number
                     ))}
                   </tbody>
                 </table>
+                <ShowMore {...more} />
               </div>
             )}
           </div>

@@ -14,8 +14,10 @@ IPviral revend des proxies ISP statiques aux créateurs de contenu (surtout des 
 - ProxyWing sert uniquement de secours quand les comptes IPRoyal sont vides (adaptateur `src/lib/providers/proxywing.ts` encore écrit sans leur documentation).
 
 ## Règles de design (demandées explicitement)
-- Pages publiques (accueil, connexion, pays) : fond blanc, couleurs du logo : « IP » bleu #0A55FF en gras, « VIRAL » bleu nuit #0F172A.
-- Espace client et admin : identité IPviral validée par le propriétaire. Fond noir, titres à effet métal argenté, mots clés et prix en bleu brillant, police Inter Tight, reflet et lueur au survol des boutons. Sombre par défaut, mode clair au choix (cookie `apparence`, `src/lib/theme.ts`). Styles dans `src/app/globals.css`, sous la classe `.app`.
+- Une seule identité IPviral sur tout le site (demandé par le propriétaire : visiter le site puis se connecter ne doit pas donner l'impression de changer de site). Police Inter Tight, titres à effet métal, cartes à reflet, mots clés et prix en bleu brillant, reflet et lueur au survol des boutons. Styles dans `src/app/globals.css`, sous la classe `.app`.
+- Pages publiques (accueil, connexion, pays) : version « métal blanc », fond blanc brossé argent et bleu, avec quelques blocs en métal noir (aperçu de l'espace client, offre la plus choisie, appel final). Logo : « IP » bleu #0A55FF en gras, « VIRAL » bleu nuit #0F172A.
+- Espace client et admin : version « métal noir » par défaut, mode clair (métal blanc) au choix (cookie `apparence`, `src/lib/theme.ts`).
+- Pays et villes : toujours afficher « En stock » quand c'est le cas (`Stock` dans `src/components/ui.tsx`).
 - Aucun emoji. Aucun tiret dans les textes (ils font « IA »).
 - Vrais drapeaux via la bibliothèque `flag-icons` (classes `fi fi-xx`), jamais de codes pays en texte seul.
 - S'inspirer franchement de la structure d'IPRoyal, Decodo et IPFoxy (tableau de bord, menu à gauche, profil en haut à droite, page d'achat). S'inspirer, pas copier leurs textes ni leur marque.
@@ -26,7 +28,10 @@ IPviral revend des proxies ISP statiques aux créateurs de contenu (surtout des 
 - Prix : `src/lib/pricing.ts`, `src/lib/settings.ts` (prix par durée modifiables dans l'admin).
 - Commandes, paiement, livraison : `src/lib/orders.ts`, `src/lib/payments/moneroo.ts`, webhook `src/app/api/webhooks/payment/route.ts`.
 - Comptes fournisseurs et bascule : `src/lib/providers/index.ts`, `src/lib/providers/iproyal.ts`.
-- Espace client : `src/app/dashboard/*`, `src/components/AppShell.tsx`. Admin : `src/app/admin/page.tsx`.
+- Espace client : `src/app/dashboard/*`, `src/components/AppShell.tsx`. Admin : une page par sujet dans `src/app/admin/*`, éléments communs dans `src/components/AdminUi.tsx`.
+- Comptes et sécurité : `src/lib/auth.ts` (sessions en base), `src/lib/security/*` (codes, double authentification, mots de passe), `src/app/auth-actions.ts`, `src/app/account-actions.ts`. Toute action sensible passe par `prove()`.
+- Longues listes : toujours une recherche (`src/components/Combobox.tsx`) et un affichage par paquets (`ShowMore.tsx`, `Pager`). Jamais toutes les villes affichées d'un coup.
+- Globe 3D : `src/components/Globe.tsx`, `src/components/globe-scene.ts`.
 
 ## Sécurité
 - Ne jamais committer `.env`. Les clés (IPRoyal, ProxyWing, Moneroo) se saisissent dans l'admin ou dans Render, jamais dans le chat ni dans le code.

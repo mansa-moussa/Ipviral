@@ -2,17 +2,18 @@
 
 import { Submit } from "./Submit";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { checkoutAction } from "@/app/actions";
 import type { Country, Plan } from "@/lib/catalog";
 import { MAX_QTY } from "@/lib/catalog";
+import { Combobox } from "./Combobox";
 import { Flag, Icon } from "./ui";
 import { cityPrice, cleanPrice, durationLabel, formatFcfa, quote, type Prices } from "@/lib/pricing";
 
 const PACKS = [1, 3, 5];
 const POPULAR = 5;
 
-export type BuyInit = { country: string; city: string; quantity: number; days: number; clean: boolean; pickCountry: boolean };
+export type BuyInit = { country: string; city: string; quantity: number; days: number; clean: boolean };
 
 const clampQty = (n: number) => Math.min(MAX_QTY, Math.max(1, Math.round(n) || 1));
 const pct = (q: { discount: number; subtotal: number }) => (q.subtotal ? Math.round((q.discount / q.subtotal) * 100) : 0);
@@ -29,30 +30,21 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
   const [qty, setQty] = useState(init.quantity);
   const [days, setDays] = useState(init.days);
   const [clean, setClean] = useState(init.clean);
-  const [picker, setPicker] = useState(init.pickCountry);
-  const [search, setSearch] = useState("");
-  const [cityOpen, setCityOpen] = useState(!!init.city);
-  const pickerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!picker) return;
-    const close = (e: MouseEvent) => pickerRef.current && !pickerRef.current.contains(e.target as Node) && setPicker(false);
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [picker]);
-
   const c = countries.find((x) => x.code === countryCode) ?? countries[0];
   const opts = { city: !!city, clean };
   const q = quote(qty, days, opts, prices);
   const soldOut = !c.inStock && !clean;
   const inStock = countries.filter((x) => x.inStock).length;
-  const needle = search.trim().toLowerCase();
-  const list = needle ? countries.filter((x) => x.name.toLowerCase().includes(needle)) : countries;
   const custom = !PACKS.includes(qty);
   const upTo = qty < 3 ? 3 : qty < 5 ? 5 : 0;
   const up = upTo ? quote(upTo, days, opts, prices) : null;
 
-  const pickCountry = (code: string) => { setCountry(code); setCity(""); setPicker(false); setSearch(""); };
+  const countryOptions = useMemo(() => countries.map((x) => ({ value: x.code, label: x.name, flag: x.code, disabled: !x.inStock && !clean, stock: x.inStock })), [countries, clean]);
+  const cityOptions = useMemo(() => [
+    { value: "", label: "Au hasard", note: "inclus" },
+    ...c.cities.map((v) => ({ value: v.name, label: v.name, disabled: !v.inStock && !clean, stock: v.inStock })),
+  ], [c, clean]);
+  const cityFee = formatFcfa(cityPrice(prices, days));
 
   return (
     <form action={action}>
@@ -97,9 +89,9 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
                 );
               })}
 
-              <div className={`flex h-[156px] min-w-[126px] flex-1 flex-col rounded-2xl border p-4 ${custom ? "border-accent" : "border-line"}`}>
+              <div className={`flex h-[156px] min-w-[150px] flex-1 flex-col rounded-2xl border p-4 ${custom ? "border-accent" : "border-line"}`}>
                 <label htmlFor="qty" className="label">Nombre d&apos;IP</label>
-                <input id="qty" type="number" min={1} max={MAX_QTY} value={qty} onChange={(e) => setQty(clampQty(+e.target.value))} className="input font-semibold" />
+                <QtyInput value={qty} onChange={setQty} />
                 <span className="mt-auto block text-center text-[13px] leading-[18px] text-muted">
                   <span className="block h-[18px] font-bold text-accent">{pct(q) ? `−${pct(q)} %` : ""}</span>
                   {formatFcfa(q.perIp)} / IP
@@ -114,76 +106,19 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
               <span className="pill">{inStock} pays en stock sur {countries.length}</span>
             </div>
 
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-start gap-4">
-                <div ref={pickerRef} className="relative min-w-0 flex-[999_1_280px]">
-                  <span className="label">Pays du proxy</span>
-                  <button type="button" onClick={() => setPicker(!picker)} aria-expanded={picker}
-                    className="flex h-[50px] w-full items-center gap-3 rounded-xl border border-line bg-inner px-4 text-left text-base">
-                    <Flag code={c.code} />
-                    <span className="flex-1 truncate font-semibold">{c.name}</span>
-                    <span className={`text-[13px] ${c.inStock ? "text-emerald-600 dark:text-emerald-400" : "text-muted"}`}>{c.inStock ? "En stock" : "Rupture de stock"}</span>
-                    <Icon name={picker ? "up" : "down"} size={20} />
-                  </button>
-                  {picker && (
-                    <div className="absolute inset-x-0 top-full z-20 mt-1.5 overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
-                      <div className="border-b border-line p-2">
-                        <span className="relative block">
-                          <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Rechercher un pays" aria-label="Rechercher un pays" className="input pl-10" />
-                          <Icon name="search" size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
-                        </span>
-                      </div>
-                      <ul className="max-h-80 overflow-y-auto py-1" role="listbox" aria-label="Pays">
-                        {list.length === 0 && <li className="px-4 py-3 text-sm text-muted">Aucun pays trouvé.</li>}
-                        {list.map((x) => {
-                          const disabled = !x.inStock && !clean;
-                          return (
-                            <li key={x.code}>
-                              <button type="button" role="option" aria-selected={x.code === c.code} disabled={disabled} onClick={() => pickCountry(x.code)}
-                                className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] ${x.code === c.code ? "bg-raised text-accent" : ""} ${disabled ? "cursor-not-allowed text-muted" : "hover:bg-raised"}`}>
-                                <Flag code={x.code} dim={!x.inStock} />
-                                <span className="flex-1 truncate">{x.name}</span>
-                                <span className="text-xs text-muted">{x.inStock ? `${x.cities.filter((v) => v.inStock).length || ""}${x.cities.some((v) => v.inStock) ? " villes" : ""}` : "Rupture de stock"}</span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-                <div className="w-32 flex-[1_1_128px]">
-                  <label htmlFor="qty-loc" className="label">Quantité</label>
-                  <input id="qty-loc" type="number" min={1} max={MAX_QTY} value={qty} onChange={(e) => setQty(clampQty(+e.target.value))} className="input h-[50px] font-semibold" />
-                </div>
-              </div>
-
-              {!cityOpen ? (
-                <button type="button" onClick={() => setCityOpen(true)} className="inline-flex items-center gap-2 text-[15px] text-accent">
-                  <Icon name="plus" size={18} /><span className="glow font-bold">Ajouter une ville</span>
-                  <span className="font-normal text-muted">(+{formatFcfa(cityPrice(prices, days))} par IP)</span>
-                </button>
-              ) : (
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="label mb-0">Ville <span className="font-normal text-muted">(+{formatFcfa(cityPrice(prices, days))} par IP pour {durationLabel(days)})</span></span>
-                    <button type="button" onClick={() => { setCityOpen(false); setCity(""); }} className="text-xs text-muted hover:text-fg">Retirer</button>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <CityChip on={!city} onClick={() => setCity("")}>Au hasard (inclus)</CityChip>
-                    {c.cities.map((v) => (
-                      <CityChip key={v.name} on={city === v.name} disabled={!v.inStock && !clean} onClick={() => setCity(v.name)}>{v.name}</CityChip>
-                    ))}
-                  </div>
-                </div>
-              )}
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Combobox label="Pays" options={countryOptions} value={c.code} onChange={(v) => { setCountry(v); setCity(""); }}
+                placeholder="Choisir un pays" search="Rechercher un pays" empty="Aucun pays trouvé." />
+              <Combobox key={c.code} label="Ville" options={cityOptions} value={city} onChange={setCity}
+                placeholder="Au hasard" search={`Rechercher une ville, ${c.name}`} empty="Aucune ville trouvée." />
             </div>
+            <p className="text-[15px] text-muted">{city ? `Ville choisie : +${cityFee} par IP pour ${durationLabel(days)}.` : `Choisir la ville : +${cityFee} par IP pour ${durationLabel(days)}. Au hasard, c'est inclus.`}</p>
           </section>
 
           <section className="panel space-y-[18px]">
             <h2 className="section-title">3. Options</h2>
             <label className="flex cursor-pointer flex-wrap items-start gap-3.5">
-              <input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} className="mt-1 size-[18px] shrink-0" />
+              <input type="checkbox" checked={clean} onChange={(e) => { setClean(e.target.checked); if (!e.target.checked && c.cities.some((v) => v.name === city && !v.inStock)) setCity(""); }} className="mt-1 size-[18px] shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block text-[17px] font-semibold">IP vierge, 0 % Fraud Score</span>
                 <span className="block text-[15px] text-muted">Préparée par notre équipe, livraison sous 24 h</span>
@@ -202,7 +137,7 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
             <Line k="Pays" v={<span className="inline-flex items-center gap-2"><Flag code={c.code} size="sm" />{c.name}</span>} />
             <Line k="Ville" v={city || "Au hasard"} />
             <Line k="Durée" v={durationLabel(days)} />
-            <Line k="Sous total" v={formatFcfa(q.subtotal)} />
+            <Line k="Sous-total" v={formatFcfa(q.subtotal)} />
             {q.discount > 0 && <Line k="Remise volume" v={`−${formatFcfa(q.discount)}`} accent />}
             {q.cityFee > 0 && <Line k="Ville au choix" v={`+${formatFcfa(q.cityFee)}`} />}
             {q.cleanFee > 0 && <Line k="IP vierge" v={`+${formatFcfa(q.cleanFee)}`} />}
@@ -246,12 +181,24 @@ export function OrderConfigurator({ countries, plans, prices, init }: { countrie
   );
 }
 
-function CityChip({ on, disabled, onClick, children }: { on: boolean; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
+/** Quantité : boutons et saisie libre. Le champ peut être vide pendant la frappe, il est corrigé en le quittant. */
+function QtyInput({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const step = (n: number) => { setText(null); onChange(clampQty(value + n)); };
+  const btn = "flex w-10 shrink-0 items-center justify-center text-xl text-muted hover:text-fg disabled:opacity-40";
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={on}
-      className={`h-9 rounded-full border px-3.5 text-sm ${on ? "border-accent bg-(--x-on-1) font-semibold text-accent" : "border-(--x-pill-line) bg-(--x-pill) text-(--x-soft)"} ${disabled ? "cursor-not-allowed opacity-50" : "hover:border-accent"}`}>
-      {children}
-    </button>
+    <div className="flex h-11 overflow-hidden rounded-xl border border-line bg-(--c-field) focus-within:border-accent">
+      <button type="button" aria-label="Une IP de moins" disabled={value <= 1} onClick={() => step(-1)} className={btn}>−</button>
+      <input id="qty" inputMode="numeric" autoComplete="off" value={text ?? String(value)}
+        onChange={(e) => {
+          const t = e.target.value.replace(/\D/g, "").slice(0, 2);
+          setText(t);
+          if (Number(t) >= 1) onChange(clampQty(Number(t)));
+        }}
+        onBlur={() => setText(null)}
+        className="w-full min-w-0 bg-transparent text-center font-semibold outline-none" />
+      <button type="button" aria-label="Une IP de plus" disabled={value >= MAX_QTY} onClick={() => step(1)} className={btn}>+</button>
+    </div>
   );
 }
 

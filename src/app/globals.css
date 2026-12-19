@@ -3,13 +3,13 @@
 /* Le mode sombre suit la classe .dark posée sur l'espace client (bouton lune), pas le réglage du système. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Charte IPviral : « IP » bleu #0A55FF, « VIRAL » bleu nuit #0F172A. Police et gabarits repris d'IPRoyal. */
+/* Charte IPviral : « IP » bleu #0A55FF, « VIRAL » bleu nuit #0F172A. */
 @theme {
   --color-brand: #0a55ff;
   --color-brand-600: #0844cc;
   --color-brand-50: #eef3ff;
   --color-ink: #0f172a;
-  --font-sans: var(--font-bvp), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: var(--font-tight), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 /* Couleurs de l'espace client et de l'admin. */
@@ -40,6 +40,7 @@
   --c-accent: #0a55ff;
   --c-cta: #0a55ff;
   --c-cta-hover: #0844cc;
+  --c-field: #ffffff;
 }
 .dark {
   color-scheme: dark;
@@ -54,24 +55,28 @@
   --c-accent: #4da3ff;
   --c-cta: #2f7bff;
   --c-cta-hover: #4da3ff;
+  --c-field: #0f0f0f;
 }
 
-body { @apply bg-white text-ink antialiased; letter-spacing: 0.02em; }
+body { @apply bg-white text-ink antialiased; }
+:is(a, button, summary, select):focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 
 @utility btn { @apply inline-flex h-10 items-center justify-center gap-2.5 rounded-lg px-4 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
 @utility btn-primary { @apply btn bg-cta text-white hover:bg-cta-hover; }
 @utility btn-ghost { @apply btn border border-line bg-transparent text-fg hover:bg-raised; }
 @utility btn-outline { @apply btn border border-accent bg-transparent text-fg hover:bg-raised; }
+@utility btn-danger { @apply btn border border-red-500/50 bg-red-500/10 text-red-700 hover:bg-red-500/20 dark:text-red-300; }
 @utility btn-sm { @apply h-8 rounded px-3 text-xs; }
 @utility btn-lg { @apply h-12 px-6 text-base; }
-@utility input { @apply h-10 w-full rounded-lg border border-line bg-transparent px-4 text-sm text-fg outline-none transition placeholder:text-faint focus:border-accent; }
-@utility label { @apply mb-1.5 block text-xs font-medium text-fg; }
+@utility input { @apply h-10 w-full rounded-lg border border-line bg-(--c-field) px-4 text-base text-fg outline-none transition placeholder:text-faint focus:border-accent; }
+@utility label { @apply mb-1.5 block text-sm font-medium text-fg; }
 @utility link { @apply text-accent underline-offset-2 hover:underline; }
 
 /* Gabarits de l'espace client et de l'admin */
 @utility panel {
   @apply rounded-[20px] p-5 sm:p-6;
   border: 1.5px solid transparent;
+  box-shadow: var(--x-lift);
   background:
     linear-gradient(112deg, var(--x-card) 12%, var(--x-card-mid) 46%, var(--x-card) 76%) padding-box,
     linear-gradient(180deg, var(--x-edge-1), var(--x-edge-2) 62%, var(--x-edge-3)) border-box;
@@ -94,6 +99,16 @@ body { @apply bg-white text-ink antialiased; letter-spacing: 0.02em; }
   }
 }
 @utility page-title { @apply metal text-[32px] leading-[40px] font-bold sm:text-[40px] sm:leading-[48px]; letter-spacing: -0.045em; }
+/* Grands titres du site public. La marge basse évite de couper les jambages du texte en dégradé. */
+@utility hero-title { @apply metal pb-[0.08em] text-[42px] leading-[1.05] font-bold text-balance sm:text-[62px]; letter-spacing: -0.05em; }
+@utility big-title { @apply metal pb-[0.08em] text-[34px] leading-[1.1] font-bold text-balance sm:text-[46px]; letter-spacing: -0.048em; }
+/* Fond métal brossé blanc et filet argenté entre les sections. */
+@utility brushed {
+  background:
+    linear-gradient(180deg, #ffffff, rgba(255, 255, 255, 0) 22%, rgba(255, 255, 255, 0) 78%, #ffffff),
+    linear-gradient(112deg, #ffffff 6%, #e9eef6 30%, #ffffff 47%, #f1f5fa 60%, #dfe6f0 84%, #ffffff);
+}
+@utility seam { height: 1px; border: 0; background: linear-gradient(90deg, transparent, #b7c3d4 22%, #eef2f8 50%, #b7c3d4 78%, transparent); }
 @utility section-title { @apply metal text-[22px] leading-7 font-bold; letter-spacing: -0.035em; }
 @utility tile { background: linear-gradient(140deg, var(--x-blue-2), var(--x-blue-1)); color: var(--x-tile-fg); }
 @utility pill { @apply inline-flex h-[30px] items-center justify-center gap-1.5 rounded-full border border-(--x-pill-line) bg-(--x-pill) px-3.5 text-[13px] whitespace-nowrap text-(--x-soft); }
@@ -104,50 +119,47 @@ body { @apply bg-white text-ink antialiased; letter-spacing: 0.02em; }
 @utility tone-off { @apply border-line bg-raised text-muted; }
 @utility tone-info { @apply border-accent/30 bg-cta/10 text-accent; }
 
-/* Pages publiques (accueil, pays, CGU) : inchangées pour l'instant. */
-@utility card { @apply rounded-2xl border border-slate-200 bg-white p-6; }
-@utility eyebrow { @apply inline-block rounded-full bg-brand-50 px-3 py-1.5 text-[13px] font-semibold text-brand; }
-@utility muted { @apply text-slate-500; }
-@utility code-badge { @apply inline-flex h-7 w-10 items-center justify-center rounded-md bg-ink text-xs font-bold tracking-wider text-white; }
-
 @utility table-clean { @apply w-full text-left text-sm [&_td]:border-t [&_td]:border-line [&_td]:px-4 [&_td]:py-3 [&_th]:bg-raised [&_th]:px-4 [&_th]:py-2.5 [&_th]:text-xs [&_th]:font-medium [&_th]:text-muted; }
 
 /* ------------------------------------------------------------------ */
-/* Identité IPviral de l'espace client et de l'admin (cadre .app) :     */
-/* fond noir, titres métalliques, bleu lumineux, boutons qui brillent.  */
-/* Les pages publiques n'ont pas la classe .app et ne changent pas.     */
+/* Identité IPviral (cadre .app), commune à tout le site :              */
+/* titres métalliques, cartes à reflet, bleu lumineux, boutons brillants */
+/* .app seul = métal blanc (site public, mode clair), .app.dark = métal noir */
 /* ------------------------------------------------------------------ */
 .app {
   font-family: var(--font-tight), "Helvetica Neue", Helvetica, Arial, sans-serif;
   letter-spacing: -0.02em;
-  --x-metal-1: #64748b;
+  --x-metal-1: #8190a8;
   --x-metal-2: #0f172a;
-  --x-blue-1: #0a55ff;
-  --x-blue-2: #1d74ff;
+  --x-blue-1: #0848e0;
+  --x-blue-2: #2f8bff;
   --x-soft: #475569;
   --x-tile-fg: #ffffff;
   --x-card: #ffffff;
-  --x-card-mid: #ffffff;
-  --x-edge-1: #e6eaf0;
-  --x-edge-2: #dde2e9;
-  --x-edge-3: #d3dae3;
+  --x-card-mid: #eef2f8;
+  --x-edge-1: #e4e9f1;
+  --x-edge-2: #d0d8e4;
+  --x-edge-3: #b7c3d4;
   --x-pill: #f3f5f8;
   --x-pill-line: #dde2e9;
-  --x-go-1: #0a55ff;
-  --x-go-2: #0848d8;
-  --x-go-edge-1: #4d86ff;
-  --x-go-edge-2: #0844cc;
+  --x-go-1: #1a66ff;
+  --x-go-2: #0645d6;
+  --x-go-edge-1: #7fabff;
+  --x-go-edge-2: #0535a8;
   --x-go-text-1: #ffffff;
   --x-go-text-2: #ffffff;
   --x-alt-1: #ffffff;
-  --x-alt-2: #f3f5f8;
-  --x-alt-edge-1: #dde2e9;
-  --x-alt-edge-2: #c8d0db;
+  --x-alt-2: #e8edf4;
+  --x-alt-edge-1: #dbe2ec;
+  --x-alt-edge-2: #aebacb;
   --x-on-1: #eef3ff;
   --x-on-2: #e2ebff;
   --x-shine: rgba(255, 255, 255, 0.45);
   --x-halo: rgba(10, 85, 255, 0.4);
-  --x-halo-alt: rgba(15, 23, 42, 0.15);
+  --x-halo-alt: rgba(15, 23, 42, 0.22);
+  --x-lift: inset 0 1px 0 #ffffff, 0 22px 44px -32px rgba(15, 23, 42, 0.45);
+  --x-lift-go: 0 12px 24px -14px rgba(10, 85, 255, 0.75);
+  --x-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10.5l3.5 3.5L16 5.5'/%3E%3C/svg%3E");
 }
 .app.dark {
   --x-metal-1: #808080;
@@ -178,9 +190,12 @@ body { @apply bg-white text-ink antialiased; letter-spacing: 0.02em; }
   --x-shine: rgba(111, 214, 255, 0.38);
   --x-halo: rgba(47, 123, 255, 0.55);
   --x-halo-alt: rgba(255, 255, 255, 0.28);
+  --x-lift: none;
+  --x-lift-go: none;
+  --x-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2304102a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10.5l3.5 3.5L16 5.5'/%3E%3C/svg%3E");
 }
-html:has(.app.dark) { color-scheme: dark; }
-body:has(.app.dark) { background: #0b0b0b; }
+html:has(.app.shell.dark) { color-scheme: dark; }
+body:has(.app.shell.dark) { background: #0b0b0b; }
 .app :is(code, .font-mono) { letter-spacing: 0; }
 .app .text-xs { font-size: 13px; line-height: 18px; }
 
@@ -202,6 +217,7 @@ body:has(.app.dark) { background: #0b0b0b; }
 .app .btn-primary {
   font-weight: 700;
   color: var(--x-go-text-2);
+  box-shadow: var(--x-lift-go);
   background:
     linear-gradient(100deg, var(--x-go-1) 38%, var(--x-go-2) 62%) padding-box,
     linear-gradient(180deg, var(--x-go-edge-1), var(--x-go-edge-2)) border-box;
@@ -232,26 +248,56 @@ body:has(.app.dark) { background: #0b0b0b; }
 .app :is(a, button, summary, input:not(.input)):focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 
 /* Champs */
-.app .input { border-radius: 12px; background-color: var(--c-inner); font-size: 15px; }
+.app .input { border-radius: 12px; font-size: 16px; }
 .app .label { font-size: 14px; font-weight: 400; color: var(--x-soft); }
 
-.app input[type="checkbox"] {
+.app .btn-danger { border-radius: 12px; font-size: 15px; font-weight: 600; letter-spacing: -0.03em; }
+
+/* Interrupteur des notifications */
+.app input.switch {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 46px;
+  height: 26px;
+  border: 1.5px solid var(--c-line);
+  border-radius: 999px;
+  background: var(--c-raised);
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.app input.switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--c-muted);
+  transition: transform 0.2s, background-color 0.2s;
+}
+.app input.switch:checked { border-color: var(--x-go-edge-1); background: linear-gradient(100deg, var(--x-blue-1), var(--x-blue-2)); }
+.app input.switch:checked::after { transform: translateX(20px); background: #ffffff; }
+.app input.switch:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.app input[type="checkbox"]:not(.switch) {
   appearance: none;
   border: 1.5px solid var(--c-accent);
   border-radius: 5px;
   background: var(--c-inner) center / 14px no-repeat;
   cursor: pointer;
 }
-.app input[type="checkbox"]:checked {
+.app input[type="checkbox"]:not(.switch):checked {
   background-color: var(--c-accent);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2304102a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10.5l3.5 3.5L16 5.5'/%3E%3C/svg%3E");
+  background-image: var(--x-tick);
 }
 
 /* Onglets (durée, protocole) */
 .app .seg { display: inline-flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 4px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-inner); }
 .app .seg > button { height: 34px; flex-shrink: 0; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 500; white-space: nowrap; color: var(--c-muted); transition: color 0.2s; }
 .app .seg > button:hover { color: var(--c-fg); }
-.app .seg > button[aria-selected="true"] {
+.app .seg > button:is([aria-selected="true"], [aria-pressed="true"]) {
   font-weight: 700;
   color: var(--x-go-text-2);
   box-shadow: inset 0 1px 0 var(--x-go-edge-1);
@@ -270,6 +316,7 @@ body:has(.app.dark) { background: #0b0b0b; }
     linear-gradient(180deg, var(--x-edge-1), var(--x-edge-2) 70%) border-box;
   transition: transform 0.2s ease, box-shadow 0.3s ease;
 }
+.app a.opt:hover { transform: translateY(-2px); }
 .app .opt:hover { box-shadow: 0 0 22px -8px var(--x-halo-alt); }
 .app .opt:is([aria-pressed="true"], :has(:checked)) {
   background:
@@ -282,7 +329,7 @@ body:has(.app.dark) { background: #0b0b0b; }
 /* Texte en dégradé : seulement si le navigateur sait le faire. Sinon (vieux téléphones) le texte reste en couleur unie, lisible. */
 @supports (background: linear-gradient(#000, #000) text) {
   .app :is(.btn-primary, .btn-ghost, .btn-outline, .logo-ip, .logo-viral),
-  .app .seg > button[aria-selected="true"] { -webkit-text-fill-color: transparent; }
+  .app .seg > button:is([aria-selected="true"], [aria-pressed="true"]) { -webkit-text-fill-color: transparent; }
   .app .logo-ip { background: linear-gradient(100deg, var(--x-blue-1), var(--x-blue-2) 50%, var(--x-blue-1)) text; }
   .app .logo-viral { background: linear-gradient(115deg, var(--x-metal-1), var(--x-metal-2) 30%, var(--x-metal-2) 66%, var(--x-metal-1)) text; }
   .app .btn-primary {
@@ -297,14 +344,25 @@ body:has(.app.dark) { background: #0b0b0b; }
       linear-gradient(100deg, var(--x-alt-1) 38%, var(--x-alt-2) 62%) padding-box,
       linear-gradient(180deg, var(--x-alt-edge-1), var(--x-alt-edge-2)) border-box;
   }
-  .app .seg > button[aria-selected="true"] {
+  .app .seg > button:is([aria-selected="true"], [aria-pressed="true"]) {
     background:
       linear-gradient(100deg, var(--x-go-text-1), var(--x-go-text-2) 50%, var(--x-go-text-1)) text,
       linear-gradient(100deg, var(--x-go-1), var(--x-go-2)) border-box;
   }
 }
 
+/* Reflet lent sur les blocs noirs du site public */
+.app .gleam { position: relative; overflow: hidden; isolation: isolate; }
+.app .gleam::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -40% -20%;
+  background: radial-gradient(38% 60% at 82% 30%, rgba(47, 123, 255, 0.5), transparent 70%), linear-gradient(112deg, transparent 38%, rgba(255, 255, 255, 0.09) 50%, transparent 62%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .app :is(.btn-primary, .btn-ghost, .btn-outline, .opt) { transition: none; }
   .app .btn-primary::after { display: none; }
+  .app input.switch, .app input.switch::after { transition: none; }
 }
